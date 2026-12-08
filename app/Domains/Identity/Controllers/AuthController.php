@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Identity\Controllers;
+
+use App\Domains\Tenancy\Context\TenantContextManager;
+use App\Domains\Tenancy\Models\Tenant;
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
+
+final class AuthController extends Controller
+{
+    public function register(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:200'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', Password::min(12)],
+            'tenant_name' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $mode = config('hams.deployment_mode', 'standalone');
+        if ($mode === 'standalone') {
+            $tenant = Tenant::query()->where('mode', 'standalone')->firstOrFail();
+        } else {
+            $slug = strtolower(preg_replace('/[^a-z0-9]+/i', '-', $validated['tenant_name'] ?? $validated['name'])).'-'.random_int(1000, 9999);
+            $tenant = Tenant::query()->create([
+                'slug' => $slug,
+                'name' => $validated['tenant_name'] ?? $validated['name'],
+                'mode' => 'saas',
+                'status' => 'active',
+                'db_tier' => 'shared',
+                'db_connection_key' => 'shared',
+            ]);
+        }
+
+        $user = User::query()->create([
+            'primary_tenant_id' => $tenant->id,
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => $validated['password'],
+            'is_active' => true,
+        ]);
+
+        $token = $user->createToken('hams-api')->plainTextToken;
+
+        return response()->json([
+            'user' => $user,
+            'tenant' => $tenant,
+            'token' => $token,
+        ], 201);
+    }
+
+    public function login(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ]);
+
+        $user = User::query()->where('email', $validated['email'])->first();
+
+        if ($user === null) {
+            return response()->json([
+                'error' => ['code' => 'INVALID_CREDENTIALS', 'message' => 'Invalid email or password.'],
+            ], 401);
+        }
+
+        if (! $user->is_active) {
+            return response()->json([
+                'error' => ['code' => 'ACCOUNT_DISABLED', 'message' => 'Account is disabled.'],
+            ], 403);
+        }
+
+        if ($user->locked_until !== null && $user->locked_until->isFuture()) {
+            return response()->json([
+                'error' => ['code' => 'ACCOUNT_LOCKED', 'message' => 'Account temporarily locked due to failed login attempts.'],
+            ], 423);
+        }
+
+        if (! Hash::check($validated['password'], $user->password)) {
+            $attempts = $user->failed_login_attempts + 1;
+            $user->forceFill([
+                'failed_login_attempts' => $attempts,
+                'locked_until' => $attempts >= 5 ? now()->addMinutes(15) : null,
+            ])->save();
+
+            return response()->json([
+                'error' => ['code' => 'INVALID_CREDENTIALS', 'message' => 'Invalid email or password.'],
+            ], 401);
+        }
+
+        $user->forceFill([
+            'failed_login_attempts' => 0,
+            'locked_until' => null,
+            'last_login_at' => now(),
+        ])->save();
+
+        $token = $user->createToken('hams-api')->plainTextToken;
+
+        return response()->json([
+            'user' => $user,
+            'token' => $token,
+        ]);
+    }
+
+    public function me(Request $request, TenantContextManager $contextManager): JsonResponse
+    {
+        $ctx = $contextManager->require();
+
+        return response()->json([
+            'user' => $request->user(),
+            'context' => [
+                'tenant_id' => $ctx->tenantId,
+                'organisation_id' => $ctx->organisationId,
+                'db_connection_key' => $ctx->dbConnectionKey,
+                'is_standalone' => $ctx->isStandalone,
+            ],
+        ]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $request->user()?->currentAccessToken()?->delete();
+
+        return response()->json(['status' => 'logged_out']);
+    }
+}

@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domains\Accounting\Controllers\AccountingConfigController;
+use App\Domains\Accounting\Controllers\JournalAndReportController;
+use App\Domains\Identity\Controllers\AuthController;
+use App\Domains\Payables\Controllers\PayablesAndBankingController;
+use App\Domains\Receivables\Controllers\ReceivablesController;
+use App\Domains\Tenancy\Controllers\OrganisationController;
+use App\Domains\Tenancy\Middleware\ResolveTenantContext;
+use App\Domains\Tenancy\Middleware\VerifyOrganisationAccess;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('v1')->group(function (): void {
+    Route::prefix('auth')->group(function (): void {
+        Route::post('/register', [AuthController::class, 'register']);
+        Route::post('/login', [AuthController::class, 'login']);
+
+        Route::middleware(['auth:sanctum', ResolveTenantContext::class])->group(function (): void {
+            Route::get('/me', [AuthController::class, 'me']);
+            Route::post('/logout', [AuthController::class, 'logout']);
+        });
+    });
+
+    Route::middleware(['auth:sanctum', ResolveTenantContext::class])->group(function (): void {
+        Route::get('/organisations', [OrganisationController::class, 'index']);
+        Route::post('/organisations', [OrganisationController::class, 'store']);
+    });
+
+    Route::middleware(['auth:sanctum', VerifyOrganisationAccess::class])->prefix('organisations/{organisation}')->group(function (): void {
+        Route::get('/branches', [OrganisationController::class, 'listBranches']);
+        Route::post('/branches', [OrganisationController::class, 'storeBranch']);
+
+        Route::prefix('accounting')->group(function (): void {
+            Route::post('/coa/seed-nigeria-ifrs', [AccountingConfigController::class, 'seedNigeriaIfrsCoa']);
+            Route::get('/accounts', [AccountingConfigController::class, 'listAccounts']);
+            Route::post('/accounts', [AccountingConfigController::class, 'storeAccount']);
+            Route::get('/exchange-rates', [AccountingConfigController::class, 'listExchangeRates']);
+            Route::post('/exchange-rates', [AccountingConfigController::class, 'storeExchangeRate']);
+
+            Route::post('/financial-years', [JournalAndReportController::class, 'createFinancialYear']);
+            Route::post('/journals', [JournalAndReportController::class, 'postJournal']);
+            Route::post('/journals/{journal}/reverse', [JournalAndReportController::class, 'reverseJournal']);
+            Route::get('/ledger/{account}', [JournalAndReportController::class, 'ledger']);
+            Route::get('/reports/trial-balance', [JournalAndReportController::class, 'trialBalance']);
+            Route::get('/reports/income-statement', [JournalAndReportController::class, 'incomeStatement']);
+            Route::get('/reports/balance-sheet', [JournalAndReportController::class, 'balanceSheet']);
+        });
+
+        Route::prefix('receivables')->group(function (): void {
+            Route::get('/customers', [ReceivablesController::class, 'listCustomers']);
+            Route::post('/customers', [ReceivablesController::class, 'storeCustomer']);
+            Route::post('/invoices', [ReceivablesController::class, 'storeInvoice']);
+            Route::post('/receipts', [ReceivablesController::class, 'storeReceipt']);
+        });
+
+        Route::prefix('payables')->group(function (): void {
+            Route::post('/suppliers', [PayablesAndBankingController::class, 'storeSupplier']);
+            Route::post('/bills', [PayablesAndBankingController::class, 'storeBill']);
+            Route::post('/payments', [PayablesAndBankingController::class, 'payBill']);
+        });
+
+        Route::prefix('banking')->group(function (): void {
+            Route::post('/accounts', [PayablesAndBankingController::class, 'storeBankAccount']);
+            Route::post('/reconciliations', [PayablesAndBankingController::class, 'reconcile']);
+        });
+    });
+});

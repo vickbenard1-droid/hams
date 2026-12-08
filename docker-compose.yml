@@ -1,0 +1,41 @@
+services:
+  app:
+    image: php:8.3-fpm-alpine
+    container_name: hams_app
+    working_dir: /var/www/html
+    volumes:
+      - ./:/var/www/html
+    environment:
+      APP_DEPLOYMENT_MODE: ${APP_DEPLOYMENT_MODE:-standalone}
+    depends_on:
+      - mysql
+      - redis
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: hams_nginx
+    ports:
+      - "8080:80"
+    volumes:
+      - ./:/var/www/html:ro
+    depends_on:
+      - app
+
+  mysql:
+    image: mysql:8.0
+    container_name: hams_mysql
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-hams}
+      MYSQL_USER: ${DB_USERNAME:-hams_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-change_me_strong}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-change_me_root}
+    command: --sql-mode="STRICT_TRANS_TABLES,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION"
+    volumes:
+      - hams_mysql_data:/var/lib/mysql
+
+  redis:
+    image: redis:7-alpine
+    container_name: hams_redis
+
+volumes:
+  hams_mysql_data:
