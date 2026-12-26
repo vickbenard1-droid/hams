@@ -272,47 +272,48 @@ return new class extends Migration
             $table->index(['status', 'attempts', 'created_at']);
         });
 
-        // V3.2 Unconditional Posted-Journal Immutability Triggers (SQLite + MySQL 8)
+        // V3.2 Unconditional Posted-Journal Immutability Triggers (SQLite + MySQL 8, prefix-aware)
         $driver = DB::connection()->getDriverName();
+        $p = DB::getTablePrefix();
         if ($driver === 'sqlite') {
             DB::unprepared("
-                CREATE TRIGGER trg_je_no_update_posted BEFORE UPDATE ON journal_entries
+                CREATE TRIGGER trg_je_no_update_posted BEFORE UPDATE ON {$p}journal_entries
                 WHEN OLD.status = 'posted'
                 BEGIN
                     SELECT RAISE(ABORT, 'POSTED_JOURNAL_HEADER_IMMUTABLE');
                 END;
             ");
             DB::unprepared("
-                CREATE TRIGGER trg_je_no_delete_posted BEFORE DELETE ON journal_entries
+                CREATE TRIGGER trg_je_no_delete_posted BEFORE DELETE ON {$p}journal_entries
                 WHEN OLD.status = 'posted'
                 BEGIN
                     SELECT RAISE(ABORT, 'POSTED_JOURNAL_HEADER_DELETE_FORBIDDEN');
                 END;
             ");
             DB::unprepared("
-                CREATE TRIGGER trg_jel_no_insert_posted BEFORE INSERT ON journal_entry_lines
-                WHEN (SELECT status FROM journal_entries WHERE id = NEW.journal_entry_id) = 'posted'
+                CREATE TRIGGER trg_jel_no_insert_posted BEFORE INSERT ON {$p}journal_entry_lines
+                WHEN (SELECT status FROM {$p}journal_entries WHERE id = NEW.journal_entry_id) = 'posted'
                 BEGIN
                     SELECT RAISE(ABORT, 'CANNOT_INSERT_LINE_INTO_POSTED_JOURNAL');
                 END;
             ");
             DB::unprepared("
-                CREATE TRIGGER trg_jel_no_update_posted BEFORE UPDATE ON journal_entry_lines
-                WHEN (SELECT status FROM journal_entries WHERE id = OLD.journal_entry_id) = 'posted'
+                CREATE TRIGGER trg_jel_no_update_posted BEFORE UPDATE ON {$p}journal_entry_lines
+                WHEN (SELECT status FROM {$p}journal_entries WHERE id = OLD.journal_entry_id) = 'posted'
                 BEGIN
                     SELECT RAISE(ABORT, 'POSTED_JOURNAL_LINE_IMMUTABLE');
                 END;
             ");
             DB::unprepared("
-                CREATE TRIGGER trg_jel_no_delete_posted BEFORE DELETE ON journal_entry_lines
-                WHEN (SELECT status FROM journal_entries WHERE id = OLD.journal_entry_id) = 'posted'
+                CREATE TRIGGER trg_jel_no_delete_posted BEFORE DELETE ON {$p}journal_entry_lines
+                WHEN (SELECT status FROM {$p}journal_entries WHERE id = OLD.journal_entry_id) = 'posted'
                 BEGIN
                     SELECT RAISE(ABORT, 'POSTED_JOURNAL_LINE_DELETE_FORBIDDEN');
                 END;
             ");
         } elseif ($driver === 'mysql') {
             DB::unprepared("
-                CREATE TRIGGER trg_je_no_update_posted BEFORE UPDATE ON journal_entries FOR EACH ROW
+                CREATE TRIGGER trg_je_no_update_posted BEFORE UPDATE ON {$p}journal_entries FOR EACH ROW
                 BEGIN
                     IF OLD.status = 'posted' THEN
                         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'POSTED_JOURNAL_HEADER_IMMUTABLE';
@@ -320,7 +321,7 @@ return new class extends Migration
                 END;
             ");
             DB::unprepared("
-                CREATE TRIGGER trg_je_no_delete_posted BEFORE DELETE ON journal_entries FOR EACH ROW
+                CREATE TRIGGER trg_je_no_delete_posted BEFORE DELETE ON {$p}journal_entries FOR EACH ROW
                 BEGIN
                     IF OLD.status = 'posted' THEN
                         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'POSTED_JOURNAL_HEADER_DELETE_FORBIDDEN';
@@ -328,25 +329,25 @@ return new class extends Migration
                 END;
             ");
             DB::unprepared("
-                CREATE TRIGGER trg_jel_no_insert_posted BEFORE INSERT ON journal_entry_lines FOR EACH ROW
+                CREATE TRIGGER trg_jel_no_insert_posted BEFORE INSERT ON {$p}journal_entry_lines FOR EACH ROW
                 BEGIN
-                    IF (SELECT status FROM journal_entries WHERE id = NEW.journal_entry_id) = 'posted' THEN
+                    IF (SELECT status FROM {$p}journal_entries WHERE id = NEW.journal_entry_id) = 'posted' THEN
                         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'CANNOT_INSERT_LINE_INTO_POSTED_JOURNAL';
                     END IF;
                 END;
             ");
             DB::unprepared("
-                CREATE TRIGGER trg_jel_no_update_posted BEFORE UPDATE ON journal_entry_lines FOR EACH ROW
+                CREATE TRIGGER trg_jel_no_update_posted BEFORE UPDATE ON {$p}journal_entry_lines FOR EACH ROW
                 BEGIN
-                    IF (SELECT status FROM journal_entries WHERE id = OLD.journal_entry_id) = 'posted' THEN
+                    IF (SELECT status FROM {$p}journal_entries WHERE id = OLD.journal_entry_id) = 'posted' THEN
                         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'POSTED_JOURNAL_LINE_IMMUTABLE';
                     END IF;
                 END;
             ");
             DB::unprepared("
-                CREATE TRIGGER trg_jel_no_delete_posted BEFORE DELETE ON journal_entry_lines FOR EACH ROW
+                CREATE TRIGGER trg_jel_no_delete_posted BEFORE DELETE ON {$p}journal_entry_lines FOR EACH ROW
                 BEGIN
-                    IF (SELECT status FROM journal_entries WHERE id = OLD.journal_entry_id) = 'posted' THEN
+                    IF (SELECT status FROM {$p}journal_entries WHERE id = OLD.journal_entry_id) = 'posted' THEN
                         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'POSTED_JOURNAL_LINE_DELETE_FORBIDDEN';
                     END IF;
                 END;

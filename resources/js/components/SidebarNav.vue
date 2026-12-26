@@ -1,0 +1,95 @@
+<script setup lang="ts">
+export type NavKey =
+  | 'dashboard'
+  | 'coa'
+  | 'journals'
+  | 'ledger'
+  | 'reports'
+  | 'invoices'
+  | 'bills'
+  | 'banking'
+  | 'inventory'
+  | 'assets'
+  | 'payroll'
+  | 'firm'
+  | 'superadmin';
+
+defineProps<{
+  active: NavKey;
+  isSuperAdmin: boolean;
+}>();
+
+const emit = defineEmits<{
+  (e: 'select', key: NavKey): void;
+}>();
+
+const groups: { title: string; items: { key: NavKey; label: string; phase?: string }[] }[] = [
+  {
+    title: 'Core Accounting',
+    items: [
+      { key: 'dashboard', label: 'Executive Dashboard' },
+      { key: 'coa', label: 'Chart of Accounts' },
+      { key: 'journals', label: 'Journal Entry Grid' },
+      { key: 'ledger', label: 'General Ledger' },
+      { key: 'reports', label: 'Financial Reports' },
+    ],
+  },
+  {
+    title: 'Operations',
+    items: [
+      { key: 'invoices', label: 'Sales & Receivables', phase: 'P2' },
+      { key: 'bills', label: 'Purchases & Payables', phase: 'P2' },
+      { key: 'banking', label: 'Banking & Reconciliation', phase: 'P3' },
+      { key: 'inventory', label: 'Inventory (FIFO)', phase: 'P4' },
+      { key: 'assets', label: 'Fixed Assets', phase: 'P4' },
+      { key: 'payroll', label: 'Payroll & Tax', phase: 'P4' },
+    ],
+  },
+  {
+    title: 'Practice & Platform',
+    items: [
+      { key: 'firm', label: 'Accounting Firm Portal', phase: 'P6' },
+      { key: 'superadmin', label: 'Super Admin Console', phase: 'P6' },
+    ],
+  },
+];
+</script>
+
+<template>
+  <aside class="w-64 shrink-0 bg-slate-900 text-slate-300 flex flex-col min-h-screen border-r border-slate-800">
+    <div class="px-5 py-4 border-b border-slate-800 flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold">H</div>
+      <div>
+        <div class="text-sm font-semibold text-white tracking-tight">HAMS Enterprise</div>
+        <div class="text-[11px] text-slate-400">Double-Entry Platform</div>
+      </div>
+    </div>
+
+    <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+      <div v-for="g in groups" :key="g.title">
+        <div class="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+          {{ g.title }}
+        </div>
+        <div class="space-y-1">
+          <button
+            v-for="item in g.items"
+            :key="item.key"
+            v-show="item.key !== 'superadmin' || isSuperAdmin"
+            @click="emit('select', item.key)"
+            :class="
+              active === item.key
+                ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40'
+                : 'text-slate-300 hover:bg-slate-800 border-transparent'
+            "
+            class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer"
+          >
+            <span>{{ item.label }}</span>
+            <span v-if="item.phase" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
+              {{ item.phase }}
+            </span>
+          </button>
+        </div>
+      </div>
+    </nav>
+  </aside>
+</template>
