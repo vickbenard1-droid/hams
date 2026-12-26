@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Receivables\Controllers;
 
 use App\Domains\Receivables\Services\AccountsReceivableService;
+use App\Domains\Receivables\Services\InvoiceDeliveryService;
 use App\Domains\Tenancy\Context\TenantContextManager;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -49,11 +50,45 @@ final class ReceivablesController extends Controller
         return response()->json(['data' => DB::table('customers')->find($id)], 201);
     }
 
+    public function listInvoices(TenantContextManager $ctxMgr): JsonResponse
+    {
+        $ctx = $ctxMgr->require();
+
+        $invoices = DB::table('sales_invoices')
+            ->leftJoin('customers', 'customers.id', '=', 'sales_invoices.customer_id')
+            ->where('sales_invoices.organisation_id', $ctx->organisationId)
+            ->select('sales_invoices.*', 'customers.name as customer_name')
+            ->orderByDesc('sales_invoices.id')
+            ->limit(50)
+            ->get();
+
+        return response()->json(['data' => $invoices]);
+    }
+
     public function storeInvoice(Request $request, TenantContextManager $ctxMgr, AccountsReceivableService $ar): JsonResponse
     {
         $invoice = $ar->createAndPostInvoice($ctxMgr->require(), $request->all());
 
         return response()->json(['data' => $invoice], 201);
+    }
+
+    public function deliverInvoice(Request $request, int $organisation, int $invoice, InvoiceDeliveryService $delivery): JsonResponse
+    {
+        $validated = $request->validate([
+            'channel' => ['required', 'string', 'in:email,whatsapp'],
+            'recipient' => ['required', 'string', 'max:200'],
+            'message' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $result = $delivery->deliver(
+            orgId: $organisation,
+            invoiceId: $invoice,
+            channel: $validated['channel'],
+            recipient: $validated['recipient'],
+            customMessage: $validated['message'] ?? null,
+        );
+
+        return response()->json(['data' => $result]);
     }
 
     public function storeReceipt(Request $request, TenantContextManager $ctxMgr, AccountsReceivableService $ar): JsonResponse

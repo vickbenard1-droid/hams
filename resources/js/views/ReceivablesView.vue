@@ -10,6 +10,7 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'posted'): void }>();
 
 const customers = ref<any[]>([]);
+const invoices = ref<any[]>([]);
 const custForm = ref({ code: '', name: '', currency_code: 'NGN', receivable_account_id: '' as number | '' });
 const invForm = ref({
   customer_id: '' as number | '',
@@ -29,8 +30,12 @@ onMounted(loadCustomers);
 
 async function loadCustomers() {
   try {
-    const res = await hamsApi(`/organisations/${props.orgId}/receivables/customers`);
-    customers.value = res.data || [];
+    const [custRes, invRes] = await Promise.all([
+      hamsApi(`/organisations/${props.orgId}/receivables/customers`),
+      hamsApi(`/organisations/${props.orgId}/receivables/invoices`),
+    ]);
+    customers.value = custRes.data || [];
+    invoices.value = invRes.data || [];
     const ar = props.accounts.find((a) => a.code === '1100');
     const rev = props.accounts.find((a) => a.code === '4000');
     if (ar && !custForm.value.receivable_account_id) custForm.value.receivable_account_id = ar.id;
@@ -82,7 +87,32 @@ async function postInvoice() {
     invForm.value.description = '';
     invForm.value.unit_price = '';
     invForm.value.tax_amount = '0';
+    await loadCustomers();
     emit('posted');
+  } catch (e: any) {
+    err.value = e.message;
+  }
+}
+
+async function deliverInvoice(invoiceId: number, channel: 'email' | 'whatsapp') {
+  const promptLabel = channel === 'email'
+    ? 'Enter recipient email address:'
+    : 'Enter recipient WhatsApp number with country code (e.g. 2348012345678):';
+  const recipient = window.prompt(promptLabel);
+  if (!recipient) return;
+  err.value = '';
+  msg.value = '';
+  try {
+    const res = await hamsApi(`/organisations/${props.orgId}/receivables/invoices/${invoiceId}/deliver`, 'POST', {
+      channel,
+      recipient,
+    });
+    if (res.data?.whatsapp_url) {
+      window.open(res.data.whatsapp_url, '_blank');
+      msg.value = `WhatsApp invoice link opened for ${res.data.recipient}.`;
+    } else {
+      msg.value = `Invoice ${res.data.invoice_number} sent via ${channel.toUpperCase()} to ${res.data.recipient}.`;
+    }
   } catch (e: any) {
     err.value = e.message;
   }
@@ -143,6 +173,38 @@ async function postInvoice() {
           Post Sales Invoice to GL
         </button>
       </div>
+    </section>
+
+    <!-- Posted Invoices & Email/WhatsApp Delivery -->
+    <section class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div class="p-4 border-b border-slate-200 flex justify-between items-center">
+        <h2 class="text-sm font-semibold text-slate-900">Posted Sales Invoices ({{ invoices.length }})</h2>
+        <span class="text-[11px] text-slate-500">Deliver directly via Email or WhatsApp</span>
+      </div>
+      <div v-if="invoices.length === 0" class="p-5 text-xs text-slate-400">No posted invoices yet.</div>
+      <table v-else class="w-full text-left text-xs">
+        <thead class="bg-slate-50 text-slate-500 uppercase">
+          <tr>
+            <th class="px-4 py-2.5">Invoice #</th>
+            <th class="px-4 py-2.5">Customer</th>
+            <th class="px-4 py-2.5">Date</th>
+            <th class="px-4 py-2.5 text-right">Total</th>
+            <th class="px-4 py-2.5 text-right">Deliver</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr v-for="inv in invoices" :key="inv.id">
+            <td class="px-4 py-2.5 font-mono font-medium">{{ inv.invoice_number }}</td>
+            <td class="px-4 py-2.5">{{ inv.customer_name || 'Customer #' + inv.customer_id }}</td>
+            <td class="px-4 py-2.5 text-slate-500">{{ inv.invoice_date }}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums font-medium">{{ inv.currency_code }} {{ inv.grand_total }}</td>
+            <td class="px-4 py-2.5 text-right space-x-2">
+              <button @click="deliverInvoice(inv.id, 'email')" class="px-2.5 py-1 bg-slate-900 text-white rounded text-[11px] cursor-pointer">Email</button>
+              <button @click="deliverInvoice(inv.id, 'whatsapp')" class="px-2.5 py-1 bg-emerald-600 text-white rounded text-[11px] cursor-pointer">WhatsApp</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </section>
   </div>
 </template>

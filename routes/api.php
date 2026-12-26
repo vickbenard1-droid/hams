@@ -69,7 +69,9 @@ Route::prefix('v1')->group(function (): void {
         Route::prefix('receivables')->group(function (): void {
             Route::get('/customers', [ReceivablesController::class, 'listCustomers']);
             Route::post('/customers', [ReceivablesController::class, 'storeCustomer']);
+            Route::get('/invoices', [ReceivablesController::class, 'listInvoices']);
             Route::post('/invoices', [ReceivablesController::class, 'storeInvoice']);
+            Route::post('/invoices/{invoice}/deliver', [ReceivablesController::class, 'deliverInvoice']);
             Route::post('/receipts', [ReceivablesController::class, 'storeReceipt']);
         });
 
