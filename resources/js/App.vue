@@ -9,6 +9,7 @@ import BankingView from './views/BankingView.vue';
 import OperationsHubView from './views/OperationsHubView.vue';
 import FirmAndAdminView from './views/FirmAndAdminView.vue';
 import AiAssistantView from './views/AiAssistantView.vue';
+import ExecutiveCharts from './components/ExecutiveCharts.vue';
 import { hamsApi } from './services/api';
 
 const el = document.getElementById('app');
@@ -238,6 +239,13 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
               <p class="mt-1 text-xs text-slate-500">PHP {{ meta.phpVersion }} • Laravel {{ meta.laravelVersion }}</p>
             </div>
           </div>
+
+          <!-- Executive Analytics Charts (Phase C) -->
+          <ExecutiveCharts
+            :currency="orgs.find((o) => o.id === selectedOrgId)?.functional_currency || meta.defaultCurrency"
+            :income-statement="incomeStatement"
+            :balance-sheet="balanceSheet"
+          />
         </template>
 
         <!-- 2. Chart of Accounts -->
