@@ -107,4 +107,32 @@ final class AiController
 
         return response()->json(['data' => $result]);
     }
+
+    public function getAdminAiSettings(Request $request): JsonResponse
+    {
+        abort_unless($request->user()?->is_super_admin, 403, 'Super Administrator privileges required.');
+
+        return response()->json([
+            'data' => $this->aiService->getPlatformSettings(),
+        ]);
+    }
+
+    public function saveAdminAiSettings(Request $request): JsonResponse
+    {
+        abort_unless($request->user()?->is_super_admin, 403, 'Super Administrator privileges required.');
+
+        $validated = $request->validate([
+            'openai_model' => ['nullable', 'string', 'max:80'],
+            'openai_api_key' => ['nullable', 'string', 'max:500'],
+            'gemini_model' => ['nullable', 'string', 'max:80'],
+            'gemini_api_key' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $settings = $this->aiService->savePlatformSettings($validated);
+
+        return response()->json([
+            'message' => 'Platform AI credentials saved securely (AES-256 encrypted in database).',
+            'data' => $settings,
+        ]);
+    }
 }

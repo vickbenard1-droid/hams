@@ -33,6 +33,8 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware(['auth:sanctum'])->prefix('admin')->group(function (): void {
         Route::get('/payment-settings', [BillingController::class, 'getPaymentSettings']);
         Route::post('/payment-settings', [BillingController::class, 'savePaymentSettings']);
+        Route::get('/ai-settings', [AiController::class, 'getAdminAiSettings']);
+        Route::post('/ai-settings', [AiController::class, 'saveAdminAiSettings']);
     });
 
     Route::post('/webhooks/paystack', [BillingController::class, 'paystackWebhook']);

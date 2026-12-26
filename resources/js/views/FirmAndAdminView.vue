@@ -26,12 +26,26 @@ const gwStatus = ref({
   stripe_secret_configured: false,
   stripe_webhook_configured: false,
 });
+const aiForm = ref({
+  openai_model: 'gpt-4o-mini',
+  openai_api_key: '',
+  gemini_model: 'gemini-2.0-flash',
+  gemini_api_key: '',
+});
+const aiStatus = ref({
+  openai_key_configured: false,
+  gemini_key_configured: false,
+});
 const msg = ref('');
 const err = ref('');
 const saving = ref(false);
+const savingAi = ref(false);
 
 onMounted(() => {
-  if (props.mode === 'superadmin') loadPaymentSettings();
+  if (props.mode === 'superadmin') {
+    loadPaymentSettings();
+    loadAiSettings();
+  }
 });
 
 async function loadPaymentSettings() {
@@ -64,6 +78,37 @@ async function savePaymentSettings() {
     err.value = e.message;
   } finally {
     saving.value = false;
+  }
+}
+
+async function loadAiSettings() {
+  try {
+    const res = await hamsApi('/admin/ai-settings');
+    aiForm.value.openai_model = res.data.openai_model || 'gpt-4o-mini';
+    aiForm.value.gemini_model = res.data.gemini_model || 'gemini-2.0-flash';
+    aiStatus.value = {
+      openai_key_configured: Boolean(res.data.openai_key_configured),
+      gemini_key_configured: Boolean(res.data.gemini_key_configured),
+    };
+  } catch (e: any) {
+    err.value = e.message;
+  }
+}
+
+async function saveAiSettings() {
+  savingAi.value = true;
+  err.value = '';
+  msg.value = '';
+  try {
+    await hamsApi('/admin/ai-settings', 'POST', aiForm.value);
+    msg.value = 'Platform AI API keys saved securely (AES-256 encrypted in database).';
+    aiForm.value.openai_api_key = '';
+    aiForm.value.gemini_api_key = '';
+    await loadAiSettings();
+  } catch (e: any) {
+    err.value = e.message;
+  } finally {
+    savingAi.value = false;
   }
 }
 </script>
@@ -160,6 +205,57 @@ async function savePaymentSettings() {
           <div>
             <label class="block text-[11px] text-slate-600 mb-1">Stripe Webhook Signing Secret</label>
             <input v-model="gwForm.stripe_webhook_secret" type="password" placeholder="whsec_..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Platform AI Provider Credentials (OpenAI & Google Gemini) -->
+    <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">AI Provider Credentials (OpenAI & Google Gemini)</h3>
+          <p class="text-xs text-slate-500">Platform default AI keys (AES-256 encrypted in `hams_system_settings`). Used automatically when an organisation has not set its own BYOK key.</p>
+        </div>
+        <button @click="saveAiSettings" :disabled="savingAi" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold cursor-pointer">
+          {{ savingAi ? 'Saving...' : 'Save AI Keys' }}
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- OpenAI -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase text-slate-800">OpenAI (GPT-4o / Vision OCR)</h4>
+            <span :class="aiStatus.openai_key_configured ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'" class="px-2 py-0.5 rounded text-[10px] font-semibold">
+              {{ aiStatus.openai_key_configured ? 'API Key Configured' : 'Not Configured' }}
+            </span>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">Default OpenAI Model</label>
+            <input v-model="aiForm.openai_model" placeholder="gpt-4o-mini" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">OpenAI API Key (leave blank to keep existing)</label>
+            <input v-model="aiForm.openai_api_key" type="password" placeholder="sk-..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
+          </div>
+        </div>
+
+        <!-- Google Gemini -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase text-slate-800">Google Gemini (Multimodal)</h4>
+            <span :class="aiStatus.gemini_key_configured ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'" class="px-2 py-0.5 rounded text-[10px] font-semibold">
+              {{ aiStatus.gemini_key_configured ? 'API Key Configured' : 'Not Configured' }}
+            </span>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">Default Gemini Model</label>
+            <input v-model="aiForm.gemini_model" placeholder="gemini-2.0-flash" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">Google Gemini API Key (leave blank to keep existing)</label>
+            <input v-model="aiForm.gemini_api_key" type="password" placeholder="AIza..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
           </div>
         </div>
       </div>

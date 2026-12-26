@@ -232,6 +232,52 @@ final class AiAdvisoryService
         return ['id' => $suggestionId, 'status' => $status];
     }
 
+    public function getPlatformSettings(): array
+    {
+        $rows = DB::table('system_settings')
+            ->whereIn('key', ['ai.openai_model', 'ai.openai_api_key', 'ai.gemini_model', 'ai.gemini_api_key'])
+            ->get()
+            ->keyBy('key');
+
+        return [
+            'openai_model' => $rows->get('ai.openai_model')->value ?? 'gpt-4o-mini',
+            'openai_key_configured' => $rows->has('ai.openai_api_key') && !empty($rows->get('ai.openai_api_key')->value),
+            'gemini_model' => $rows->get('ai.gemini_model')->value ?? 'gemini-2.0-flash',
+            'gemini_key_configured' => $rows->has('ai.gemini_api_key') && !empty($rows->get('ai.gemini_api_key')->value),
+        ];
+    }
+
+    public function savePlatformSettings(array $data): array
+    {
+        $plainKeys = [
+            'openai_model' => 'ai.openai_model',
+            'gemini_model' => 'ai.gemini_model',
+        ];
+        foreach ($plainKeys as $field => $settingKey) {
+            if (!empty($data[$field])) {
+                DB::table('system_settings')->updateOrInsert(
+                    ['key' => $settingKey],
+                    ['value' => trim((string) $data[$field]), 'is_encrypted' => false, 'updated_at' => now(), 'created_at' => now()]
+                );
+            }
+        }
+
+        $secretKeys = [
+            'openai_api_key' => 'ai.openai_api_key',
+            'gemini_api_key' => 'ai.gemini_api_key',
+        ];
+        foreach ($secretKeys as $field => $settingKey) {
+            if (!empty($data[$field]) && trim((string) $data[$field]) !== '') {
+                DB::table('system_settings')->updateOrInsert(
+                    ['key' => $settingKey],
+                    ['value' => Crypt::encryptString(trim((string) $data[$field])), 'is_encrypted' => true, 'updated_at' => now(), 'created_at' => now()]
+                );
+            }
+        }
+
+        return $this->getPlatformSettings();
+    }
+
     private function resolveActiveConfig(int $orgId, ?string $preferredProvider): object
     {
         $query = DB::table('ai_configurations')
@@ -243,11 +289,28 @@ final class AiAdvisoryService
         }
 
         $config = $query->first();
-        if (!$config) {
-            throw new RuntimeException('No active BYOK AI provider configured for this organisation. Configure OpenAI or Google Gemini in the AI Assistant settings.');
+        if ($config) {
+            return $config;
         }
 
-        return $config;
+        // Fallback to Super Admin platform-level encrypted AI keys in system_settings
+        $providersToCheck = ($preferredProvider !== null && in_array($preferredProvider, ['openai', 'gemini'], true))
+            ? [$preferredProvider]
+            : ['openai', 'gemini'];
+
+        foreach ($providersToCheck as $p) {
+            $keyRow = DB::table('system_settings')->where('key', "ai.{$p}_api_key")->first();
+            if ($keyRow && !empty($keyRow->value)) {
+                $modelRow = DB::table('system_settings')->where('key', "ai.{$p}_model")->first();
+                return (object) [
+                    'provider' => $p,
+                    'model_name' => $modelRow->value ?? ($p === 'openai' ? 'gpt-4o-mini' : 'gemini-2.0-flash'),
+                    'api_key_encrypted' => $keyRow->value,
+                ];
+            }
+        }
+
+        throw new RuntimeException('No active AI provider configured. Enter an OpenAI or Google Gemini API key in the Super Admin Console or Organisation AI settings.');
     }
 
     private function buildFinancialContext(int $orgId): array
