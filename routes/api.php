@@ -29,6 +29,11 @@ Route::prefix('v1')->group(function (): void {
         Route::middleware(['auth:sanctum', ResolveTenantContext::class])->post('/checkout', [BillingController::class, 'checkout']);
     });
 
+    Route::middleware(['auth:sanctum'])->prefix('admin')->group(function (): void {
+        Route::get('/payment-settings', [BillingController::class, 'getPaymentSettings']);
+        Route::post('/payment-settings', [BillingController::class, 'savePaymentSettings']);
+    });
+
     Route::post('/webhooks/paystack', [BillingController::class, 'paystackWebhook']);
     Route::post('/webhooks/stripe', [BillingController::class, 'stripeWebhook']);
 

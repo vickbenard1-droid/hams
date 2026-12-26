@@ -9,6 +9,7 @@ use App\Domains\Tenancy\Context\TenantContextManager;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
@@ -21,7 +22,63 @@ final class BillingController extends Controller
         ]);
     }
 
-    public function checkout(Request $request, TenantContextManager $ctxMgr): JsonResponse
+    public function getPaymentSettings(Request $request, PaymentWebhookService $svc): JsonResponse
+    {
+        if (! $request->user()?->is_super_admin) {
+            return response()->json(['error' => ['code' => 'SUPER_ADMIN_ONLY', 'message' => 'Super Administrator access required.']], 403);
+        }
+
+        return response()->json([
+            'data' => [
+                'paystack_public_key' => $svc->getSetting('paystack_public_key', (string) env('PAYSTACK_PUBLIC_KEY', '')),
+                'paystack_secret_configured' => $svc->getSetting('paystack_secret_key', (string) env('PAYSTACK_SECRET_KEY', '')) !== '',
+                'stripe_public_key' => $svc->getSetting('stripe_public_key', (string) env('STRIPE_PUBLIC_KEY', '')),
+                'stripe_secret_configured' => $svc->getSetting('stripe_secret_key', (string) env('STRIPE_SECRET_KEY', '')) !== '',
+                'stripe_webhook_configured' => $svc->getSetting('stripe_webhook_secret', (string) env('STRIPE_WEBHOOK_SECRET', '')) !== '',
+            ],
+        ]);
+    }
+
+    public function savePaymentSettings(Request $request): JsonResponse
+    {
+        if (! $request->user()?->is_super_admin) {
+            return response()->json(['error' => ['code' => 'SUPER_ADMIN_ONLY', 'message' => 'Super Administrator access required.']], 403);
+        }
+
+        $v = $request->validate([
+            'paystack_public_key' => ['nullable', 'string', 'max:255'],
+            'paystack_secret_key' => ['nullable', 'string', 'max:255'],
+            'stripe_public_key' => ['nullable', 'string', 'max:255'],
+            'stripe_secret_key' => ['nullable', 'string', 'max:255'],
+            'stripe_webhook_secret' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $map = [
+            'paystack_public_key' => false,
+            'paystack_secret_key' => true,
+            'stripe_public_key' => false,
+            'stripe_secret_key' => true,
+            'stripe_webhook_secret' => true,
+        ];
+
+        foreach ($map as $key => $encrypt) {
+            if (! empty($v[$key])) {
+                DB::table('system_settings')->updateOrInsert(
+                    ['setting_key' => $key],
+                    [
+                        'setting_value' => $encrypt ? Crypt::encryptString($v[$key]) : $v[$key],
+                        'is_encrypted' => $encrypt,
+                        'updated_at' => now(),
+                        'created_at' => now(),
+                    ]
+                );
+            }
+        }
+
+        return response()->json(['status' => 'saved']);
+    }
+
+    public function checkout(Request $request, TenantContextManager $ctxMgr, PaymentWebhookService $svc): JsonResponse
     {
         $ctx = $ctxMgr->require();
         $v = $request->validate([
@@ -33,10 +90,10 @@ final class BillingController extends Controller
         $user = $request->user();
 
         if ($v['gateway'] === 'paystack') {
-            $secret = (string) env('PAYSTACK_SECRET_KEY', '');
+            $secret = $svc->getSetting('paystack_secret_key', (string) env('PAYSTACK_SECRET_KEY', ''));
             if ($secret === '') {
                 return response()->json([
-                    'error' => ['code' => 'PAYSTACK_KEY_NOT_CONFIGURED', 'message' => 'Set PAYSTACK_SECRET_KEY in .env to initialize live Paystack checkout.'],
+                    'error' => ['code' => 'PAYSTACK_KEY_NOT_CONFIGURED', 'message' => 'Configure Paystack Secret Key in Super Admin Console.'],
                 ], 503);
             }
 
@@ -50,10 +107,10 @@ final class BillingController extends Controller
             return response()->json(['gateway' => 'paystack', 'data' => $resp->json()], $resp->status());
         }
 
-        $stripeSecret = (string) env('STRIPE_SECRET_KEY', '');
+        $stripeSecret = $svc->getSetting('stripe_secret_key', (string) env('STRIPE_SECRET_KEY', ''));
         if ($stripeSecret === '') {
             return response()->json([
-                'error' => ['code' => 'STRIPE_KEY_NOT_CONFIGURED', 'message' => 'Set STRIPE_SECRET_KEY in .env to initialize live Stripe checkout.'],
+                'error' => ['code' => 'STRIPE_KEY_NOT_CONFIGURED', 'message' => 'Configure Stripe Secret Key in Super Admin Console.'],
             ], 503);
         }
 

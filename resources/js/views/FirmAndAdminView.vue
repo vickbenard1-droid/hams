@@ -1,5 +1,8 @@
 <script setup lang="ts">
-defineProps<{
+import { ref, onMounted } from 'vue';
+import { hamsApi } from '../services/api';
+
+const props = defineProps<{
   mode: 'firm' | 'superadmin';
   userEmail: string;
   deploymentMode: string;
@@ -10,6 +13,59 @@ const plans = [
   { code: 'professional', name: 'Professional & Accounting Firms', price: '₦75,000 / mo', limits: '10 Orgs • Multi-Client Delegation • Inventory & Payroll' },
   { code: 'enterprise', name: 'Enterprise Multi-Company', price: '₦250,000 / mo', limits: 'Unlimited Orgs • IFRS 10/11/28 Consolidation • Dedicated DB Tier' },
 ];
+
+const gwForm = ref({
+  paystack_public_key: '',
+  paystack_secret_key: '',
+  stripe_public_key: '',
+  stripe_secret_key: '',
+  stripe_webhook_secret: '',
+});
+const gwStatus = ref({
+  paystack_secret_configured: false,
+  stripe_secret_configured: false,
+  stripe_webhook_configured: false,
+});
+const msg = ref('');
+const err = ref('');
+const saving = ref(false);
+
+onMounted(() => {
+  if (props.mode === 'superadmin') loadPaymentSettings();
+});
+
+async function loadPaymentSettings() {
+  try {
+    const res = await hamsApi('/admin/payment-settings');
+    gwForm.value.paystack_public_key = res.data.paystack_public_key || '';
+    gwForm.value.stripe_public_key = res.data.stripe_public_key || '';
+    gwStatus.value = {
+      paystack_secret_configured: Boolean(res.data.paystack_secret_configured),
+      stripe_secret_configured: Boolean(res.data.stripe_secret_configured),
+      stripe_webhook_configured: Boolean(res.data.stripe_webhook_configured),
+    };
+  } catch (e: any) {
+    err.value = e.message;
+  }
+}
+
+async function savePaymentSettings() {
+  saving.value = true;
+  err.value = '';
+  msg.value = '';
+  try {
+    await hamsApi('/admin/payment-settings', 'POST', gwForm.value);
+    msg.value = 'Payment gateway credentials saved securely (AES-256 encrypted in database).';
+    gwForm.value.paystack_secret_key = '';
+    gwForm.value.stripe_secret_key = '';
+    gwForm.value.stripe_webhook_secret = '';
+    await loadPaymentSettings();
+  } catch (e: any) {
+    err.value = e.message;
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
 
 <template>
@@ -18,7 +74,7 @@ const plans = [
     <div class="flex items-center justify-between border-b border-slate-200 pb-3">
       <div>
         <h2 class="text-base font-semibold text-slate-900">Accounting Firm & Cross-Tenant Client Delegation Portal</h2>
-        <p class="text-xs text-slate-500">Client-consented, time-bound, instantly revocable access across independent tenants (`hams_client_delegations`).</p>
+        <p class="text-xs text-slate-500">Client-consented, time-bound, instantly revocable access across independent tenants.</p>
       </div>
       <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-medium">Zero Implicit Access</span>
     </div>
@@ -33,7 +89,7 @@ const plans = [
       </div>
       <div class="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
         <p class="font-semibold text-slate-900">3. Instant Revocation & Audit</p>
-        <p class="text-slate-500">Every workspace switch logs to `hams_client_access_logs`; revocation returns HTTP 403 immediately.</p>
+        <p class="text-slate-500">Every workspace switch logs to client access logs; revocation returns HTTP 403 immediately.</p>
       </div>
     </div>
   </section>
@@ -50,6 +106,66 @@ const plans = [
       </span>
     </div>
 
+    <div v-if="err" class="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">{{ err }}</div>
+    <div v-if="msg" class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">{{ msg }}</div>
+
+    <!-- Payment Gateway Keys Configuration (Paystack & Stripe) -->
+    <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">Payment Gateway Credentials (Paystack & Stripe)</h3>
+          <p class="text-xs text-slate-500">Secrets are AES-256 encrypted in database (`hams_system_settings`) and never returned in plaintext.</p>
+        </div>
+        <button @click="savePaymentSettings" :disabled="saving" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer">
+          {{ saving ? 'Saving...' : 'Save Gateway Keys' }}
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Paystack -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase text-slate-800">Paystack (Nigeria & Africa)</h4>
+            <span :class="gwStatus.paystack_secret_configured ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'" class="px-2 py-0.5 rounded text-[10px] font-semibold">
+              {{ gwStatus.paystack_secret_configured ? 'Secret Configured' : 'Not Configured' }}
+            </span>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">Paystack Public Key</label>
+            <input v-model="gwForm.paystack_public_key" placeholder="pk_live_... or pk_test_..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">Paystack Secret Key (leave blank to keep existing)</label>
+            <input v-model="gwForm.paystack_secret_key" type="password" placeholder="sk_live_... or sk_test_..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
+          </div>
+          <p class="text-[11px] text-slate-500">Webhook URL: <code class="text-slate-700">https://ham.solidschooldigitals.xyz/api/v1/webhooks/paystack</code></p>
+        </div>
+
+        <!-- Stripe -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase text-slate-800">Stripe (International)</h4>
+            <span :class="gwStatus.stripe_secret_configured ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'" class="px-2 py-0.5 rounded text-[10px] font-semibold">
+              {{ gwStatus.stripe_secret_configured ? 'Secret Configured' : 'Not Configured' }}
+            </span>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">Stripe Publishable Key</label>
+            <input v-model="gwForm.stripe_public_key" placeholder="pk_live_... or pk_test_..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">Stripe Secret Key (leave blank to keep existing)</label>
+            <input v-model="gwForm.stripe_secret_key" type="password" placeholder="sk_live_... or sk_test_..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">Stripe Webhook Signing Secret</label>
+            <input v-model="gwForm.stripe_webhook_secret" type="password" placeholder="whsec_..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Commercial SaaS Plans -->
     <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
       <h3 class="text-sm font-semibold text-slate-900">Commercial SaaS Subscription Tiers (Pre-Seeded)</h3>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">

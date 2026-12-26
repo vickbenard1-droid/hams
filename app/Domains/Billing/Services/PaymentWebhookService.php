@@ -4,13 +4,36 @@ declare(strict_types=1);
 
 namespace App\Domains\Billing\Services;
 
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 final class PaymentWebhookService
 {
+    public function getSetting(string $key, string $envFallback = ''): string
+    {
+        $row = DB::table('system_settings')->where('setting_key', $key)->first();
+        if ($row !== null && ! empty($row->setting_value)) {
+            if ($row->is_encrypted) {
+                try {
+                    return Crypt::decryptString((string) $row->setting_value);
+                } catch (Throwable) {
+                    return $envFallback;
+                }
+            }
+
+            return (string) $row->setting_value;
+        }
+
+        return $envFallback;
+    }
+
     public function verifyPaystackSignature(string $rawBody, ?string $signature): bool
     {
-        $secret = (string) config('services.paystack.secret_key', env('PAYSTACK_SECRET_KEY', ''));
+        $secret = $this->getSetting(
+            'paystack_secret_key',
+            (string) config('services.paystack.secret_key', env('PAYSTACK_SECRET_KEY', ''))
+        );
         if ($secret === '' || empty($signature)) {
             return false;
         }
@@ -20,12 +43,14 @@ final class PaymentWebhookService
 
     public function verifyStripeSignature(string $rawBody, ?string $sigHeader): bool
     {
-        $secret = (string) config('services.stripe.webhook_secret', env('STRIPE_WEBHOOK_SECRET', ''));
+        $secret = $this->getSetting(
+            'stripe_webhook_secret',
+            (string) config('services.stripe.webhook_secret', env('STRIPE_WEBHOOK_SECRET', ''))
+        );
         if ($secret === '' || empty($sigHeader)) {
             return false;
         }
 
-        // Parse t=timestamp,v1=signature
         $parts = [];
         foreach (explode(',', $sigHeader) as $pair) {
             [$k, $v] = array_pad(explode('=', trim($pair), 2), 2, '');
@@ -41,9 +66,6 @@ final class PaymentWebhookService
         return hash_equals($expected, $parts['v1']);
     }
 
-    /**
-     * Idempotently activates or renews a tenant subscription from a verified webhook event.
-     */
     public function activateSubscription(int $tenantId, string $planCode, string $gateway): object
     {
         $plan = DB::table('subscription_plans')->where('code', $planCode)->firstOrFail();
