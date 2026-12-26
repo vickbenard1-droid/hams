@@ -123,6 +123,36 @@ function logout() {
   accounts.value = [];
   selectedOrgId.value = null;
 }
+
+async function downloadReport(report: 'trial-balance' | 'income-statement' | 'balance-sheet', format: 'csv' | 'pdf') {
+  if (!selectedOrgId.value) return;
+  errorMsg.value = '';
+  try {
+    const res = await fetch(`/api/v1/organisations/${selectedOrgId.value}/accounting/reports/${report}/export?format=${format}`, {
+      headers: { Authorization: `Bearer ${token.value}` },
+    });
+    if (!res.ok) throw new Error(`Export failed (${res.status})`);
+    const text = await res.text();
+    if (format === 'pdf') {
+      const win = window.open('', '_blank');
+      if (win) {
+        win.document.open();
+        win.document.write(text);
+        win.document.close();
+      }
+    } else {
+      const blob = new Blob([text], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `hams-${report}-org${selectedOrgId.value}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  } catch (e: any) {
+    errorMsg.value = e.message;
+  }
+}
 </script>
 
 <template>
@@ -240,11 +270,21 @@ function logout() {
 
         <!-- 5. Financial Reports -->
         <section v-else-if="activeNav === 'reports'" class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-          <div class="flex justify-between items-center border-b border-slate-200 pb-3">
-            <h2 class="text-base font-semibold">Trial Balance & IFRS Statements</h2>
-            <span class="text-xs font-semibold text-emerald-700">
-              Dr {{ trialBalance?.total_debit ?? '0.0000' }} == Cr {{ trialBalance?.total_credit ?? '0.0000' }}
-            </span>
+          <div class="flex flex-wrap justify-between items-center gap-3 border-b border-slate-200 pb-3">
+            <div>
+              <h2 class="text-base font-semibold">Trial Balance & IFRS Statements</h2>
+              <span class="text-xs font-semibold text-emerald-700">
+                Dr {{ trialBalance?.total_debit ?? '0.0000' }} == Cr {{ trialBalance?.total_credit ?? '0.0000' }}
+              </span>
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs">
+              <button @click="downloadReport('trial-balance', 'csv')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg font-medium cursor-pointer">TB CSV/Excel</button>
+              <button @click="downloadReport('trial-balance', 'pdf')" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium cursor-pointer">TB Statutory PDF</button>
+              <button @click="downloadReport('income-statement', 'csv')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg font-medium cursor-pointer">P&amp;L CSV</button>
+              <button @click="downloadReport('income-statement', 'pdf')" class="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-medium cursor-pointer">P&amp;L PDF</button>
+              <button @click="downloadReport('balance-sheet', 'csv')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg font-medium cursor-pointer">BS CSV</button>
+              <button @click="downloadReport('balance-sheet', 'pdf')" class="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-medium cursor-pointer">BS PDF</button>
+            </div>
           </div>
           <table class="w-full text-left text-xs tabular-nums">
             <thead class="bg-slate-50 text-slate-500 uppercase">

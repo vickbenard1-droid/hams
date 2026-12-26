@@ -9,10 +9,12 @@ use App\Domains\Accounting\Services\GeneralLedgerService;
 use App\Domains\Accounting\Services\JournalPostingService;
 use App\Domains\Accounting\Services\JournalReversalService;
 use App\Domains\Accounting\Services\PeriodManagementService;
+use App\Domains\Accounting\Services\ReportExportService;
 use App\Domains\Tenancy\Context\TenantContextManager;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 final class JournalAndReportController extends Controller
 {
@@ -82,5 +84,29 @@ final class JournalAndReportController extends Controller
     public function balanceSheet(int $organisation, FinancialReportingService $reports): JsonResponse
     {
         return response()->json(['data' => $reports->balanceSheet($organisation)]);
+    }
+
+    public function exportReport(Request $request, int $organisation, string $report, ReportExportService $exporter): Response|JsonResponse
+    {
+        if (!in_array($report, ['trial-balance', 'income-statement', 'balance-sheet'], true)) {
+            return response()->json(['message' => 'Unsupported report type. Allowed: trial-balance, income-statement, balance-sheet.'], 422);
+        }
+
+        $format = strtolower((string) $request->query('format', 'csv'));
+        if ($format === 'pdf') {
+            $html = $exporter->renderStatutoryPdfHtml($organisation, $report);
+
+            return response($html, 200, [
+                'Content-Type' => 'text/html; charset=UTF-8',
+            ]);
+        }
+
+        $csv = $exporter->exportCsv($organisation, $report);
+        $filename = "hams-{$report}-org{$organisation}.csv";
+
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        ]);
     }
 }

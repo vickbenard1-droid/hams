@@ -61,6 +61,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/reports/trial-balance', [JournalAndReportController::class, 'trialBalance']);
             Route::get('/reports/income-statement', [JournalAndReportController::class, 'incomeStatement']);
             Route::get('/reports/balance-sheet', [JournalAndReportController::class, 'balanceSheet']);
+            Route::get('/reports/{report}/export', [JournalAndReportController::class, 'exportReport']);
         });
 
         Route::prefix('receivables')->group(function (): void {
