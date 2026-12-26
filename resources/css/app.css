@@ -7,3 +7,57 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+/* Enterprise Dark Interface Theme */
+html.dark {
+    color-scheme: dark;
+}
+html.dark body {
+    background-color: #020617;
+    color: #f1f5f9;
+}
+html.dark .bg-slate-50 {
+    background-color: #0f172a !important;
+}
+html.dark .bg-white {
+    background-color: #1e293b !important;
+}
+html.dark .bg-slate-100 {
+    background-color: #334155 !important;
+}
+html.dark .border-slate-200,
+html.dark .border-slate-300,
+html.dark .border-slate-100 {
+    border-color: #334155 !important;
+}
+html.dark .divide-slate-100 > :not(:last-child) {
+    border-color: #334155 !important;
+}
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+    color: #f8fafc !important;
+}
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+    color: #cbd5e1 !important;
+}
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+    color: #94a3b8 !important;
+}
+html.dark input,
+html.dark select,
+html.dark textarea {
+    background-color: #0f172a !important;
+    color: #f8fafc !important;
+    border-color: #475569 !important;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+    color: #64748b !important;
+}
+html.dark .apexcharts-text,
+html.dark .apexcharts-legend-text {
+    fill: #cbd5e1 !important;
+    color: #cbd5e1 !important;
+}

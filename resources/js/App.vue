@@ -42,8 +42,20 @@ const branding = ref({
 });
 const showOnboarding = ref(true);
 const mobileMenuOpen = ref(false);
+const theme = ref<'light' | 'dark'>((localStorage.getItem('hams_theme') as 'light' | 'dark') || 'light');
+
+function applyTheme(t: 'light' | 'dark') {
+  theme.value = t;
+  localStorage.setItem('hams_theme', t);
+  document.documentElement.classList.toggle('dark', t === 'dark');
+}
+
+function toggleTheme() {
+  applyTheme(theme.value === 'dark' ? 'light' : 'dark');
+}
 
 onMounted(() => {
+  applyTheme(theme.value);
   window.addEventListener('online', () => (isOnline.value = true));
   window.addEventListener('offline', () => (isOnline.value = false));
   hamsApi('/branding').then((r) => { if (r?.data) branding.value = r.data; }).catch(() => {});
@@ -230,6 +242,13 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
         </div>
 
         <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
+          <button
+            @click="toggleTheme"
+            class="px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-xs font-medium cursor-pointer"
+            :title="theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
+          >
+            {{ theme === 'dark' ? '☀️ Light' : '🌙 Dark' }}
+          </button>
           <span :class="isOnline ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'" class="px-2.5 py-1 rounded-full border font-medium">
             {{ isOnline ? 'Online' : 'Offline PWA' }}
           </span>
