@@ -8,6 +8,7 @@ import PayablesView from './views/PayablesView.vue';
 import BankingView from './views/BankingView.vue';
 import OperationsHubView from './views/OperationsHubView.vue';
 import FirmAndAdminView from './views/FirmAndAdminView.vue';
+import AiAssistantView from './views/AiAssistantView.vue';
 import { hamsApi } from './services/api';
 
 const el = document.getElementById('app');
@@ -272,7 +273,10 @@ function logout() {
         <!-- 9. Inventory, Fixed Assets & Payroll (UI Phase 4) -->
         <OperationsHubView v-else-if="activeNav === 'inventory' || activeNav === 'assets' || activeNav === 'payroll'" :mode="activeNav" />
 
-        <!-- 10. Accounting Firm Portal & Super Admin Console (UI Phases 5-6) -->
+        <!-- 10. AI Advisor & Receipt OCR (Integration Phase 2) -->
+        <AiAssistantView v-else-if="activeNav === 'ai' && selectedOrgId" :org-id="selectedOrgId" />
+
+        <!-- 11. Accounting Firm Portal & Super Admin Console (UI Phases 5-6) -->
         <FirmAndAdminView v-else-if="activeNav === 'firm' || activeNav === 'superadmin'" :mode="activeNav" :user-email="user?.email || ''" :deployment-mode="meta.deploymentMode" />
       </main>
     </div>

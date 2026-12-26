@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domains\Accounting\Controllers\AccountingConfigController;
 use App\Domains\Accounting\Controllers\JournalAndReportController;
+use App\Domains\AI\Controllers\AiController;
 use App\Domains\Billing\Controllers\BillingController;
 use App\Domains\Identity\Controllers\AuthController;
 use App\Domains\Payables\Controllers\PayablesAndBankingController;
@@ -78,6 +79,15 @@ Route::prefix('v1')->group(function (): void {
         Route::prefix('banking')->group(function (): void {
             Route::post('/accounts', [PayablesAndBankingController::class, 'storeBankAccount']);
             Route::post('/reconciliations', [PayablesAndBankingController::class, 'reconcile']);
+        });
+
+        Route::prefix('ai')->group(function (): void {
+            Route::get('/config', [AiController::class, 'getConfig']);
+            Route::post('/config', [AiController::class, 'saveConfig']);
+            Route::post('/chat', [AiController::class, 'chat']);
+            Route::post('/ocr', [AiController::class, 'ocr']);
+            Route::get('/suggestions', [AiController::class, 'listSuggestions']);
+            Route::patch('/suggestions/{suggestion}', [AiController::class, 'updateSuggestion']);
         });
     });
 });

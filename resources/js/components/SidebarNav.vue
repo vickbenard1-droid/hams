@@ -11,6 +11,7 @@ export type NavKey =
   | 'inventory'
   | 'assets'
   | 'payroll'
+  | 'ai'
   | 'firm'
   | 'superadmin';
 
@@ -48,6 +49,7 @@ const groups: { title: string; items: { key: NavKey; label: string; phase?: stri
   {
     title: 'Practice & Platform',
     items: [
+      { key: 'ai', label: 'AI Advisor & OCR', phase: 'BYOK' },
       { key: 'firm', label: 'Accounting Firm Portal', phase: 'P6' },
       { key: 'superadmin', label: 'Super Admin Console', phase: 'P6' },
     ],
