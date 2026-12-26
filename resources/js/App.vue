@@ -41,6 +41,7 @@ const branding = ref({
   invoice_footer: 'Thank you for your business.',
 });
 const showOnboarding = ref(true);
+const mobileMenuOpen = ref(false);
 
 onMounted(() => {
   window.addEventListener('online', () => (isOnline.value = true));
@@ -198,32 +199,47 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
     </div>
   </div>
 
-  <!-- Authenticated Enterprise App Shell (UI Phase 1) -->
-  <div v-else class="min-h-screen flex bg-slate-50 text-slate-900">
-    <SidebarNav :active="activeNav" :is-super-admin="Boolean(user?.is_super_admin)" @select="(k) => (activeNav = k)" />
+  <!-- Authenticated Enterprise App Shell (Mobile-Responsive Drawer + Desktop Sidebar) -->
+  <div v-else class="min-h-screen flex bg-slate-50 text-slate-900 overflow-x-hidden">
+    <SidebarNav
+      :active="activeNav"
+      :is-super-admin="Boolean(user?.is_super_admin)"
+      :mobile-open="mobileMenuOpen"
+      @select="(k) => (activeNav = k)"
+      @close="mobileMenuOpen = false"
+    />
 
     <div class="flex-1 flex flex-col min-w-0">
       <!-- Top Utility Bar -->
-      <header class="bg-white border-b border-slate-200 px-6 py-3 flex flex-wrap items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-          <select v-model="selectedOrgId" @change="refreshOrgData" class="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-medium bg-slate-50">
+      <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <button
+            @click="mobileMenuOpen = true"
+            class="lg:hidden inline-flex items-center justify-center p-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer"
+            aria-label="Open navigation menu"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <select v-model="selectedOrgId" @change="refreshOrgData" class="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-medium bg-slate-50 max-w-[190px] sm:max-w-none">
             <option v-for="o in orgs" :key="o.id" :value="o.id">{{ o.legal_name }} ({{ o.functional_currency }})</option>
           </select>
-          <input v-model="form.orgName" placeholder="New Organisation..." class="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs w-44" />
+          <input v-model="form.orgName" placeholder="New Organisation..." class="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs w-36 sm:w-44" />
           <button @click="createOrg" class="px-3 py-1.5 bg-slate-900 text-white rounded-lg text-xs font-medium cursor-pointer">+ Add</button>
         </div>
 
-        <div class="flex items-center gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
           <span :class="isOnline ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'" class="px-2.5 py-1 rounded-full border font-medium">
             {{ isOnline ? 'Online' : 'Offline PWA' }}
           </span>
-          <span class="text-slate-600 font-medium">{{ user?.email }}</span>
+          <span class="text-slate-600 font-medium hidden sm:inline">{{ user?.email }}</span>
           <button @click="logout" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 cursor-pointer">Logout</button>
         </div>
       </header>
 
       <!-- Main Workspace -->
-      <main class="p-6 space-y-6 max-w-7xl w-full mx-auto">
+      <main class="p-4 sm:p-6 space-y-6 max-w-7xl w-full mx-auto">
         <div v-if="errorMsg" class="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">{{ errorMsg }}</div>
         <div v-if="statusMsg" class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">{{ statusMsg }}</div>
 
@@ -295,7 +311,8 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
             <h2 class="text-sm font-semibold">Chart of Accounts (Nigeria / IFRS)</h2>
             <button @click="seedCoa" class="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-medium cursor-pointer">Seed Nigeria/IFRS Template</button>
           </div>
-          <table class="w-full text-left text-xs">
+          <div class="overflow-x-auto">
+          <table class="w-full min-w-[600px] text-left text-xs">
             <thead class="bg-slate-50 text-slate-500 uppercase">
               <tr><th class="px-4 py-2.5">Code</th><th class="px-4 py-2.5">Account Name</th><th class="px-4 py-2.5">Type</th><th class="px-4 py-2.5">IFRS</th><th class="px-4 py-2.5">Control</th></tr>
             </thead>
@@ -309,6 +326,7 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
               </tr>
             </tbody>
           </table>
+          </div>
         </section>
 
         <!-- 3. Journal Entry Grid -->
@@ -335,7 +353,8 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
               <button @click="downloadReport('balance-sheet', 'pdf')" class="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-medium cursor-pointer">BS PDF</button>
             </div>
           </div>
-          <table class="w-full text-left text-xs tabular-nums">
+          <div class="overflow-x-auto">
+          <table class="w-full min-w-[540px] text-left text-xs tabular-nums">
             <thead class="bg-slate-50 text-slate-500 uppercase">
               <tr><th class="px-3 py-2">Code</th><th class="px-3 py-2">Account</th><th class="px-3 py-2 text-right">Debit</th><th class="px-3 py-2 text-right">Credit</th></tr>
             </thead>
@@ -348,6 +367,7 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
               </tr>
             </tbody>
           </table>
+          </div>
         </section>
 
         <!-- 6. Sales & Receivables (UI Phase 2) -->

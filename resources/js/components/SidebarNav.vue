@@ -18,10 +18,12 @@ export type NavKey =
 defineProps<{
   active: NavKey;
   isSuperAdmin: boolean;
+  mobileOpen?: boolean;
 }>();
 
 const emit = defineEmits<{
   (e: 'select', key: NavKey): void;
+  (e: 'close'): void;
 }>();
 
 const groups: { title: string; items: { key: NavKey; label: string; phase?: string }[] }[] = [
@@ -58,13 +60,26 @@ const groups: { title: string; items: { key: NavKey; label: string; phase?: stri
 </script>
 
 <template>
-  <aside class="w-64 shrink-0 bg-slate-900 text-slate-300 flex flex-col min-h-screen border-r border-slate-800">
-    <div class="px-5 py-4 border-b border-slate-800 flex items-center gap-3">
-      <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold">H</div>
-      <div>
-        <div class="text-sm font-semibold text-white tracking-tight">HAMS Enterprise</div>
-        <div class="text-[11px] text-slate-400">Double-Entry Platform</div>
+  <!-- Mobile Backdrop -->
+  <div
+    v-if="mobileOpen"
+    @click="emit('close')"
+    class="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs lg:hidden"
+  ></div>
+
+  <aside
+    :class="mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
+    class="fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-slate-900 text-slate-300 flex flex-col min-h-screen border-r border-slate-800 transition-transform duration-200 ease-out lg:static lg:z-auto"
+  >
+    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold">H</div>
+        <div>
+          <div class="text-sm font-semibold text-white tracking-tight">HAMS Enterprise</div>
+          <div class="text-[11px] text-slate-400">Double-Entry Platform</div>
+        </div>
       </div>
+      <button @click="emit('close')" class="lg:hidden text-slate-400 hover:text-white text-lg leading-none px-1 cursor-pointer" aria-label="Close menu">&times;</button>
     </div>
 
     <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-6">
@@ -77,7 +92,7 @@ const groups: { title: string; items: { key: NavKey; label: string; phase?: stri
             v-for="item in g.items"
             :key="item.key"
             v-show="item.key !== 'superadmin' || isSuperAdmin"
-            @click="emit('select', item.key)"
+            @click="emit('select', item.key); emit('close')"
             :class="
               active === item.key
                 ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40'

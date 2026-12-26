@@ -182,7 +182,8 @@ async function deliverInvoice(invoiceId: number, channel: 'email' | 'whatsapp') 
         <span class="text-[11px] text-slate-500">Deliver directly via Email or WhatsApp</span>
       </div>
       <div v-if="invoices.length === 0" class="p-5 text-xs text-slate-400">No posted invoices yet.</div>
-      <table v-else class="w-full text-left text-xs">
+      <div v-else class="overflow-x-auto">
+      <table class="w-full min-w-[600px] text-left text-xs">
         <thead class="bg-slate-50 text-slate-500 uppercase">
           <tr>
             <th class="px-4 py-2.5">Invoice #</th>
@@ -205,6 +206,7 @@ async function deliverInvoice(invoiceId: number, channel: 'email' | 'whatsapp') 
           </tr>
         </tbody>
       </table>
+      </div>
     </section>
   </div>
 </template>
