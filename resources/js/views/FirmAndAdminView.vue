@@ -43,11 +43,20 @@ const msg = ref('');
 const err = ref('');
 const saving = ref(false);
 const savingAi = ref(false);
+const savingBrand = ref(false);
+const brandForm = ref({
+  app_name: 'HAMS Enterprise',
+  tagline: 'Hybrid Accounting Management System',
+  logo_url: '',
+  primary_color: '#059669',
+  invoice_footer: 'Thank you for your business.',
+});
 
 onMounted(() => {
   if (props.mode === 'superadmin') {
     loadPaymentSettings();
     loadAiSettings();
+    loadBranding();
   }
 });
 
@@ -115,6 +124,29 @@ async function saveAiSettings() {
     err.value = e.message;
   } finally {
     savingAi.value = false;
+  }
+}
+
+async function loadBranding() {
+  try {
+    const res = await hamsApi('/branding');
+    if (res.data) brandForm.value = { ...brandForm.value, ...res.data };
+  } catch (e: any) {
+    err.value = e.message;
+  }
+}
+
+async function saveBranding() {
+  savingBrand.value = true;
+  err.value = '';
+  msg.value = '';
+  try {
+    await hamsApi('/admin/branding', 'POST', brandForm.value);
+    msg.value = 'Custom platform branding saved. Refresh to see updated brand identity everywhere.';
+  } catch (e: any) {
+    err.value = e.message;
+  } finally {
+    savingBrand.value = false;
   }
 }
 </script>
@@ -281,6 +313,41 @@ async function saveAiSettings() {
             <label class="block text-[11px] text-slate-600 mb-1">DeepSeek API Key (leave blank to keep existing)</label>
             <input v-model="aiForm.deepseek_api_key" type="password" placeholder="sk-..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Platform White-Label Branding -->
+    <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">Custom Platform Branding &amp; White-Label</h3>
+          <p class="text-xs text-slate-500">Customize the application name, logo, accent color, and statutory invoice footer.</p>
+        </div>
+        <button @click="saveBranding" :disabled="savingBrand" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer">
+          {{ savingBrand ? 'Saving...' : 'Save Branding' }}
+        </button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label class="block text-[11px] text-slate-600 mb-1">Brand / Platform Name</label>
+          <input v-model="brandForm.app_name" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-600 mb-1">Tagline</label>
+          <input v-model="brandForm.tagline" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-600 mb-1">Logo Image URL (optional)</label>
+          <input v-model="brandForm.logo_url" placeholder="https://..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-600 mb-1">Primary Accent Color</label>
+          <input v-model="brandForm.primary_color" type="color" class="w-16 h-9 p-1 border border-slate-300 rounded-lg cursor-pointer" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-[11px] text-slate-600 mb-1">Invoice &amp; Report Footer Note</label>
+          <input v-model="brandForm.invoice_footer" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
         </div>
       </div>
     </div>

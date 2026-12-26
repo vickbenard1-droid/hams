@@ -9,6 +9,7 @@ use App\Domains\Billing\Controllers\BillingController;
 use App\Domains\Identity\Controllers\AuthController;
 use App\Domains\Payables\Controllers\PayablesAndBankingController;
 use App\Domains\Receivables\Controllers\ReceivablesController;
+use App\Domains\Tenancy\Controllers\BrandingController;
 use App\Domains\Tenancy\Controllers\OrganisationController;
 use App\Domains\Tenancy\Middleware\ResolveTenantContext;
 use App\Domains\Tenancy\Middleware\VerifyOrganisationAccess;
@@ -30,11 +31,14 @@ Route::prefix('v1')->group(function (): void {
         Route::middleware(['auth:sanctum', ResolveTenantContext::class])->post('/checkout', [BillingController::class, 'checkout']);
     });
 
+    Route::get('/branding', [BrandingController::class, 'show']);
+
     Route::middleware(['auth:sanctum'])->prefix('admin')->group(function (): void {
         Route::get('/payment-settings', [BillingController::class, 'getPaymentSettings']);
         Route::post('/payment-settings', [BillingController::class, 'savePaymentSettings']);
         Route::get('/ai-settings', [AiController::class, 'getAdminAiSettings']);
         Route::post('/ai-settings', [AiController::class, 'saveAdminAiSettings']);
+        Route::post('/branding', [BrandingController::class, 'update']);
     });
 
     Route::post('/webhooks/paystack', [BillingController::class, 'paystackWebhook']);

@@ -33,10 +33,19 @@ const accounts = ref<any[]>([]);
 const trialBalance = ref<any>(null);
 const balanceSheet = ref<any>(null);
 const incomeStatement = ref<any>(null);
+const branding = ref({
+  app_name: 'HAMS Enterprise',
+  tagline: 'Hybrid Accounting Management System',
+  logo_url: '',
+  primary_color: '#059669',
+  invoice_footer: 'Thank you for your business.',
+});
+const showOnboarding = ref(true);
 
 onMounted(() => {
   window.addEventListener('online', () => (isOnline.value = true));
   window.addEventListener('offline', () => (isOnline.value = false));
+  hamsApi('/branding').then((r) => { if (r?.data) branding.value = r.data; }).catch(() => {});
   if (token.value) bootstrapSession();
 });
 
@@ -161,10 +170,13 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
   <div v-if="!token" class="min-h-screen bg-slate-950 flex items-center justify-center p-6">
     <div class="w-full max-w-md bg-white rounded-2xl shadow-xl p-8 space-y-6">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-xl">H</div>
+        <img v-if="branding.logo_url" :src="branding.logo_url" alt="Logo" class="w-10 h-10 rounded-xl object-contain" />
+        <div v-else :style="{ backgroundColor: branding.primary_color }" class="w-10 h-10 rounded-xl text-white flex items-center justify-center font-bold text-xl">
+          {{ branding.app_name.slice(0, 1).toUpperCase() }}
+        </div>
         <div>
-          <h1 class="text-lg font-bold text-slate-900">HAMS Enterprise</h1>
-          <p class="text-xs text-slate-500">Hybrid Accounting Management System</p>
+          <h1 class="text-lg font-bold text-slate-900">{{ branding.app_name }}</h1>
+          <p class="text-xs text-slate-500">{{ branding.tagline }}</p>
         </div>
       </div>
 
@@ -217,6 +229,35 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
 
         <!-- 1. Executive Dashboard -->
         <template v-if="activeNav === 'dashboard'">
+          <!-- Guided Onboarding Checklist (Phase D) -->
+          <div v-if="showOnboarding" class="bg-white rounded-xl border border-emerald-200 p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900">Quick-Start Onboarding Checklist</h3>
+                <p class="text-xs text-slate-500">Complete these 4 steps to get your {{ branding.app_name }} workspace production-ready.</p>
+              </div>
+              <button @click="showOnboarding = false" class="text-xs text-slate-400 hover:text-slate-600 cursor-pointer">Dismiss</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+              <div class="p-3 rounded-lg border" :class="orgs.length > 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-50 border-slate-200'">
+                <div class="font-semibold">1. Organisation</div>
+                <div class="text-[11px] mt-0.5">{{ orgs.length > 0 ? 'Completed' : 'Create your first entity above' }}</div>
+              </div>
+              <button @click="activeNav = 'coa'" class="p-3 rounded-lg border text-left cursor-pointer" :class="accounts.length > 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'">
+                <div class="font-semibold">2. Chart of Accounts</div>
+                <div class="text-[11px] mt-0.5">{{ accounts.length > 0 ? accounts.length + ' accounts active' : 'Seed Nigeria/IFRS COA →' }}</div>
+              </button>
+              <button @click="activeNav = 'journals'" class="p-3 rounded-lg border text-left cursor-pointer" :class="Number(balanceSheet?.total_assets || 0) !== 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'">
+                <div class="font-semibold">3. First Posting</div>
+                <div class="text-[11px] mt-0.5">{{ Number(balanceSheet?.total_assets || 0) !== 0 ? 'Ledger active' : 'Post journal or invoice →' }}</div>
+              </button>
+              <button @click="activeNav = user?.is_super_admin ? 'superadmin' : 'ai'" class="p-3 rounded-lg border text-left cursor-pointer bg-slate-50 border-slate-200 hover:bg-slate-100">
+                <div class="font-semibold">4. Gateways &amp; AI</div>
+                <div class="text-[11px] mt-0.5">Configure Paystack/Stripe/AI →</div>
+              </button>
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div class="bg-white p-5 rounded-xl border border-slate-200">
               <p class="text-xs text-slate-500 uppercase">Total Assets</p>
