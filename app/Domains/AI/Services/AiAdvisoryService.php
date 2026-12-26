@@ -235,15 +235,15 @@ final class AiAdvisoryService
     public function getPlatformSettings(): array
     {
         $rows = DB::table('system_settings')
-            ->whereIn('key', ['ai.openai_model', 'ai.openai_api_key', 'ai.gemini_model', 'ai.gemini_api_key'])
+            ->whereIn('setting_key', ['ai.openai_model', 'ai.openai_api_key', 'ai.gemini_model', 'ai.gemini_api_key'])
             ->get()
-            ->keyBy('key');
+            ->keyBy('setting_key');
 
         return [
-            'openai_model' => $rows->get('ai.openai_model')->value ?? 'gpt-4o-mini',
-            'openai_key_configured' => $rows->has('ai.openai_api_key') && !empty($rows->get('ai.openai_api_key')->value),
-            'gemini_model' => $rows->get('ai.gemini_model')->value ?? 'gemini-2.0-flash',
-            'gemini_key_configured' => $rows->has('ai.gemini_api_key') && !empty($rows->get('ai.gemini_api_key')->value),
+            'openai_model' => $rows->get('ai.openai_model')->setting_value ?? 'gpt-4o-mini',
+            'openai_key_configured' => $rows->has('ai.openai_api_key') && !empty($rows->get('ai.openai_api_key')->setting_value),
+            'gemini_model' => $rows->get('ai.gemini_model')->setting_value ?? 'gemini-2.0-flash',
+            'gemini_key_configured' => $rows->has('ai.gemini_api_key') && !empty($rows->get('ai.gemini_api_key')->setting_value),
         ];
     }
 
@@ -256,8 +256,8 @@ final class AiAdvisoryService
         foreach ($plainKeys as $field => $settingKey) {
             if (!empty($data[$field])) {
                 DB::table('system_settings')->updateOrInsert(
-                    ['key' => $settingKey],
-                    ['value' => trim((string) $data[$field]), 'is_encrypted' => false, 'updated_at' => now(), 'created_at' => now()]
+                    ['setting_key' => $settingKey],
+                    ['setting_value' => trim((string) $data[$field]), 'is_encrypted' => false, 'updated_at' => now(), 'created_at' => now()]
                 );
             }
         }
@@ -269,8 +269,8 @@ final class AiAdvisoryService
         foreach ($secretKeys as $field => $settingKey) {
             if (!empty($data[$field]) && trim((string) $data[$field]) !== '') {
                 DB::table('system_settings')->updateOrInsert(
-                    ['key' => $settingKey],
-                    ['value' => Crypt::encryptString(trim((string) $data[$field])), 'is_encrypted' => true, 'updated_at' => now(), 'created_at' => now()]
+                    ['setting_key' => $settingKey],
+                    ['setting_value' => Crypt::encryptString(trim((string) $data[$field])), 'is_encrypted' => true, 'updated_at' => now(), 'created_at' => now()]
                 );
             }
         }
@@ -299,13 +299,13 @@ final class AiAdvisoryService
             : ['openai', 'gemini'];
 
         foreach ($providersToCheck as $p) {
-            $keyRow = DB::table('system_settings')->where('key', "ai.{$p}_api_key")->first();
-            if ($keyRow && !empty($keyRow->value)) {
-                $modelRow = DB::table('system_settings')->where('key', "ai.{$p}_model")->first();
+            $keyRow = DB::table('system_settings')->where('setting_key', "ai.{$p}_api_key")->first();
+            if ($keyRow && !empty($keyRow->setting_value)) {
+                $modelRow = DB::table('system_settings')->where('setting_key', "ai.{$p}_model")->first();
                 return (object) [
                     'provider' => $p,
-                    'model_name' => $modelRow->value ?? ($p === 'openai' ? 'gpt-4o-mini' : 'gemini-2.0-flash'),
-                    'api_key_encrypted' => $keyRow->value,
+                    'model_name' => $modelRow->setting_value ?? ($p === 'openai' ? 'gpt-4o-mini' : 'gemini-2.0-flash'),
+                    'api_key_encrypted' => $keyRow->setting_value,
                 ];
             }
         }
