@@ -25,7 +25,7 @@ final class AiController
     public function saveConfig(Request $request, int $organisation): JsonResponse
     {
         $validated = $request->validate([
-            'provider' => ['required', 'string', 'in:openai,gemini'],
+            'provider' => ['required', 'string', 'in:openai,gemini,deepseek'],
             'model_name' => ['required', 'string', 'max:80'],
             'api_key' => ['nullable', 'string', 'max:500'],
             'is_active' => ['sometimes', 'boolean'],
@@ -52,7 +52,7 @@ final class AiController
     {
         $validated = $request->validate([
             'prompt' => ['required', 'string', 'max:4000'],
-            'provider' => ['nullable', 'string', 'in:openai,gemini'],
+            'provider' => ['nullable', 'string', 'in:openai,gemini,deepseek'],
         ]);
 
         $org = DB::table('organisations')->where('id', $organisation)->firstOrFail();
@@ -73,7 +73,7 @@ final class AiController
             'raw_text' => ['nullable', 'string', 'max:15000'],
             'image_base64' => ['nullable', 'string'],
             'mime_type' => ['nullable', 'string', 'max:60'],
-            'provider' => ['nullable', 'string', 'in:openai,gemini'],
+            'provider' => ['nullable', 'string', 'in:openai,gemini,deepseek'],
         ]);
 
         $org = DB::table('organisations')->where('id', $organisation)->firstOrFail();
@@ -126,6 +126,8 @@ final class AiController
             'openai_api_key' => ['nullable', 'string', 'max:500'],
             'gemini_model' => ['nullable', 'string', 'max:80'],
             'gemini_api_key' => ['nullable', 'string', 'max:500'],
+            'deepseek_model' => ['nullable', 'string', 'max:80'],
+            'deepseek_api_key' => ['nullable', 'string', 'max:500'],
         ]);
 
         $settings = $this->aiService->savePlatformSettings($validated);

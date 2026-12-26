@@ -26,6 +26,7 @@ final class AiAdvisoryService
         $defaults = [
             'openai' => 'gpt-4o-mini',
             'gemini' => 'gemini-2.0-flash',
+            'deepseek' => 'deepseek-chat',
         ];
 
         $result = [];
@@ -40,6 +41,16 @@ final class AiAdvisoryService
             ];
         }
 
+        $dsKey = DB::table('system_settings')->where('setting_key', "org.{$orgId}.ai.deepseek_api_key")->first();
+        $dsModel = DB::table('system_settings')->where('setting_key', "org.{$orgId}.ai.deepseek_model")->first();
+        $result['deepseek'] = [
+            'provider' => 'deepseek',
+            'model_name' => $dsModel->setting_value ?? $defaults['deepseek'],
+            'is_active' => $dsKey !== null && !empty($dsKey->setting_value),
+            'key_configured' => $dsKey !== null && !empty($dsKey->setting_value),
+            'updated_at' => $dsKey->updated_at ?? null,
+        ];
+
         return $result;
     }
 
@@ -51,8 +62,29 @@ final class AiAdvisoryService
         ?string $apiKey,
         bool $isActive = true
     ): array {
-        if (!in_array($provider, ['openai', 'gemini'], true)) {
-            throw new RuntimeException('Unsupported AI provider. Allowed: openai, gemini.');
+        if (!in_array($provider, ['openai', 'gemini', 'deepseek'], true)) {
+            throw new RuntimeException('Unsupported AI provider. Allowed: openai, gemini, deepseek.');
+        }
+
+        if ($provider === 'deepseek') {
+            $existing = DB::table('system_settings')->where('setting_key', "org.{$orgId}.ai.deepseek_api_key")->first();
+            $encryptedKey = $existing->setting_value ?? '';
+            if ($apiKey !== null && trim($apiKey) !== '') {
+                $encryptedKey = Crypt::encryptString(trim($apiKey));
+            }
+            if ($encryptedKey === '') {
+                throw new RuntimeException('An API key is required when configuring deepseek for the first time.');
+            }
+            DB::table('system_settings')->updateOrInsert(
+                ['setting_key' => "org.{$orgId}.ai.deepseek_api_key"],
+                ['setting_value' => $encryptedKey, 'is_encrypted' => true, 'updated_at' => now(), 'created_at' => now()]
+            );
+            DB::table('system_settings')->updateOrInsert(
+                ['setting_key' => "org.{$orgId}.ai.deepseek_model"],
+                ['setting_value' => trim($modelName), 'is_encrypted' => false, 'updated_at' => now(), 'created_at' => now()]
+            );
+
+            return $this->getConfigurations($orgId);
         }
 
         $existing = DB::table('ai_configurations')
@@ -95,9 +127,11 @@ final class AiAdvisoryService
             . "Always recommend human accountant review. Base your analysis on the organisation's live ledger snapshot below:\n"
             . json_encode($context, JSON_PRETTY_PRINT);
 
-        $answer = $config->provider === 'openai'
-            ? $this->callOpenAi($apiKey, $config->model_name, $systemPrompt, $prompt)
-            : $this->callGemini($apiKey, $config->model_name, $systemPrompt, $prompt);
+        $answer = match ($config->provider) {
+            'openai' => $this->callOpenAi($apiKey, $config->model_name, $systemPrompt, $prompt),
+            'deepseek' => $this->callDeepSeek($apiKey, $config->model_name, $systemPrompt, $prompt),
+            default => $this->callGemini($apiKey, $config->model_name, $systemPrompt, $prompt),
+        };
 
         $payload = [
             'provider' => $config->provider,
@@ -159,9 +193,11 @@ final class AiAdvisoryService
             ? "Extract structured invoice/receipt JSON from this text:\n{$rawText}"
             : "Extract structured invoice/receipt JSON from the attached receipt/invoice image.";
 
-        $rawResponse = $config->provider === 'openai'
-            ? $this->callOpenAi($apiKey, $config->model_name, $systemPrompt, $userPrompt, $imageBase64, $mimeType)
-            : $this->callGemini($apiKey, $config->model_name, $systemPrompt, $userPrompt, $imageBase64, $mimeType);
+        $rawResponse = match ($config->provider) {
+            'openai' => $this->callOpenAi($apiKey, $config->model_name, $systemPrompt, $userPrompt, $imageBase64, $mimeType),
+            'deepseek' => $this->callDeepSeek($apiKey, $config->model_name, $systemPrompt, $userPrompt),
+            default => $this->callGemini($apiKey, $config->model_name, $systemPrompt, $userPrompt, $imageBase64, $mimeType),
+        };
 
         $cleaned = preg_replace('/^```(?:json)?\s*|\s*```$/m', '', trim($rawResponse));
         $parsed = json_decode((string) $cleaned, true);
@@ -235,7 +271,11 @@ final class AiAdvisoryService
     public function getPlatformSettings(): array
     {
         $rows = DB::table('system_settings')
-            ->whereIn('setting_key', ['ai.openai_model', 'ai.openai_api_key', 'ai.gemini_model', 'ai.gemini_api_key'])
+            ->whereIn('setting_key', [
+                'ai.openai_model', 'ai.openai_api_key',
+                'ai.gemini_model', 'ai.gemini_api_key',
+                'ai.deepseek_model', 'ai.deepseek_api_key',
+            ])
             ->get()
             ->keyBy('setting_key');
 
@@ -244,6 +284,8 @@ final class AiAdvisoryService
             'openai_key_configured' => $rows->has('ai.openai_api_key') && !empty($rows->get('ai.openai_api_key')->setting_value),
             'gemini_model' => $rows->get('ai.gemini_model')->setting_value ?? 'gemini-2.0-flash',
             'gemini_key_configured' => $rows->has('ai.gemini_api_key') && !empty($rows->get('ai.gemini_api_key')->setting_value),
+            'deepseek_model' => $rows->get('ai.deepseek_model')->setting_value ?? 'deepseek-chat',
+            'deepseek_key_configured' => $rows->has('ai.deepseek_api_key') && !empty($rows->get('ai.deepseek_api_key')->setting_value),
         ];
     }
 
@@ -252,6 +294,7 @@ final class AiAdvisoryService
         $plainKeys = [
             'openai_model' => 'ai.openai_model',
             'gemini_model' => 'ai.gemini_model',
+            'deepseek_model' => 'ai.deepseek_model',
         ];
         foreach ($plainKeys as $field => $settingKey) {
             if (!empty($data[$field])) {
@@ -265,6 +308,7 @@ final class AiAdvisoryService
         $secretKeys = [
             'openai_api_key' => 'ai.openai_api_key',
             'gemini_api_key' => 'ai.gemini_api_key',
+            'deepseek_api_key' => 'ai.deepseek_api_key',
         ];
         foreach ($secretKeys as $field => $settingKey) {
             if (!empty($data[$field]) && trim((string) $data[$field]) !== '') {
@@ -280,6 +324,18 @@ final class AiAdvisoryService
 
     private function resolveActiveConfig(int $orgId, ?string $preferredProvider): object
     {
+        if ($preferredProvider === 'deepseek') {
+            $dsKey = DB::table('system_settings')->where('setting_key', "org.{$orgId}.ai.deepseek_api_key")->first();
+            if ($dsKey && !empty($dsKey->setting_value)) {
+                $dsModel = DB::table('system_settings')->where('setting_key', "org.{$orgId}.ai.deepseek_model")->first();
+                return (object) [
+                    'provider' => 'deepseek',
+                    'model_name' => $dsModel->setting_value ?? 'deepseek-chat',
+                    'api_key_encrypted' => $dsKey->setting_value,
+                ];
+            }
+        }
+
         $query = DB::table('ai_configurations')
             ->where('organisation_id', $orgId)
             ->where('is_active', true);
@@ -288,15 +344,21 @@ final class AiAdvisoryService
             $query->where('provider', $preferredProvider);
         }
 
-        $config = $query->first();
+        $config = $preferredProvider === 'deepseek' ? null : $query->first();
         if ($config) {
             return $config;
         }
 
         // Fallback to Super Admin platform-level encrypted AI keys in system_settings
-        $providersToCheck = ($preferredProvider !== null && in_array($preferredProvider, ['openai', 'gemini'], true))
+        $providersToCheck = ($preferredProvider !== null && in_array($preferredProvider, ['openai', 'gemini', 'deepseek'], true))
             ? [$preferredProvider]
-            : ['openai', 'gemini'];
+            : ['openai', 'gemini', 'deepseek'];
+
+        $defaultModels = [
+            'openai' => 'gpt-4o-mini',
+            'gemini' => 'gemini-2.0-flash',
+            'deepseek' => 'deepseek-chat',
+        ];
 
         foreach ($providersToCheck as $p) {
             $keyRow = DB::table('system_settings')->where('setting_key', "ai.{$p}_api_key")->first();
@@ -304,13 +366,13 @@ final class AiAdvisoryService
                 $modelRow = DB::table('system_settings')->where('setting_key', "ai.{$p}_model")->first();
                 return (object) [
                     'provider' => $p,
-                    'model_name' => $modelRow->setting_value ?? ($p === 'openai' ? 'gpt-4o-mini' : 'gemini-2.0-flash'),
+                    'model_name' => $modelRow->setting_value ?? $defaultModels[$p],
                     'api_key_encrypted' => $keyRow->setting_value,
                 ];
             }
         }
 
-        throw new RuntimeException('No active AI provider configured. Enter an OpenAI or Google Gemini API key in the Super Admin Console or Organisation AI settings.');
+        throw new RuntimeException('No active AI provider configured. Enter an OpenAI, Google Gemini, or DeepSeek API key in the Super Admin Console or Organisation AI settings.');
     }
 
     private function buildFinancialContext(int $orgId): array
@@ -416,5 +478,30 @@ final class AiAdvisoryService
         }
 
         return (string) ($response->json('candidates.0.content.parts.0.text') ?? '');
+    }
+
+    private function callDeepSeek(
+        string $apiKey,
+        string $model,
+        string $systemPrompt,
+        string $userPrompt
+    ): string {
+        $response = Http::withToken($apiKey)
+            ->timeout(45)
+            ->post('https://api.deepseek.com/chat/completions', [
+                'model' => $model,
+                'messages' => [
+                    ['role' => 'system', 'content' => $systemPrompt],
+                    ['role' => 'user', 'content' => $userPrompt],
+                ],
+                'temperature' => 0.2,
+            ]);
+
+        if (!$response->successful()) {
+            $err = $response->json('error.message') ?? $response->body();
+            throw new RuntimeException("DeepSeek API error ({$response->status()}): {$err}");
+        }
+
+        return (string) ($response->json('choices.0.message.content') ?? '');
     }
 }

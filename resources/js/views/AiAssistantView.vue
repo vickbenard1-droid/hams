@@ -7,15 +7,17 @@ const props = defineProps<{
 }>();
 
 const activeTab = ref<'chat' | 'ocr' | 'keys'>('chat');
-const provider = ref<'openai' | 'gemini'>('openai');
+const provider = ref<'openai' | 'gemini' | 'deepseek'>('openai');
 const configs = ref<any>({
   openai: { model_name: 'gpt-4o-mini', is_active: false, key_configured: false },
   gemini: { model_name: 'gemini-2.0-flash', is_active: false, key_configured: false },
+  deepseek: { model_name: 'deepseek-chat', is_active: false, key_configured: false },
 });
 
 const keyForms = ref({
   openai: { model_name: 'gpt-4o-mini', api_key: '', is_active: true },
   gemini: { model_name: 'gemini-2.0-flash', api_key: '', is_active: true },
+  deepseek: { model_name: 'deepseek-chat', api_key: '', is_active: true },
 });
 
 const prompt = ref('');
@@ -46,6 +48,10 @@ async function loadAiState() {
     keyForms.value.openai.is_active = cfgRes.data.openai.is_active;
     keyForms.value.gemini.model_name = cfgRes.data.gemini.model_name || 'gemini-2.0-flash';
     keyForms.value.gemini.is_active = cfgRes.data.gemini.is_active;
+    if (cfgRes.data.deepseek) {
+      keyForms.value.deepseek.model_name = cfgRes.data.deepseek.model_name || 'deepseek-chat';
+      keyForms.value.deepseek.is_active = cfgRes.data.deepseek.is_active;
+    }
     suggestions.value = sugRes.data || [];
   } catch (e: any) {
     errorMsg.value = e.message;
@@ -55,7 +61,7 @@ async function loadAiState() {
 onMounted(loadAiState);
 watch(() => props.orgId, loadAiState);
 
-async function saveKey(p: 'openai' | 'gemini') {
+async function saveKey(p: 'openai' | 'gemini' | 'deepseek') {
   errorMsg.value = '';
   statusMsg.value = '';
   try {
@@ -159,8 +165,9 @@ async function updateSuggestion(id: number, status: 'accepted_as_draft' | 'dismi
       </div>
       <div class="flex items-center gap-2">
         <select v-model="provider" class="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-medium bg-slate-50">
-          <option value="openai">OpenAI ({{ configs.openai.key_configured ? 'Ready' : 'No Key' }})</option>
-          <option value="gemini">Google Gemini ({{ configs.gemini.key_configured ? 'Ready' : 'No Key' }})</option>
+          <option value="openai">OpenAI ({{ configs.openai.key_configured ? 'Ready' : 'Default/No Key' }})</option>
+          <option value="gemini">Google Gemini ({{ configs.gemini.key_configured ? 'Ready' : 'Default/No Key' }})</option>
+          <option value="deepseek">DeepSeek ({{ configs.deepseek?.key_configured ? 'Ready' : 'Default/No Key' }})</option>
         </select>
         <div class="flex rounded-lg border border-slate-200 overflow-hidden text-xs">
           <button @click="activeTab = 'chat'" :class="activeTab === 'chat' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600'" class="px-3 py-1.5 font-medium cursor-pointer">Advisor Chat</button>
@@ -220,7 +227,7 @@ async function updateSuggestion(id: number, status: 'accepted_as_draft' | 'dismi
     </div>
 
     <!-- Tab 3: BYOK Keys -->
-    <div v-else-if="activeTab === 'keys'" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div v-else-if="activeTab === 'keys'" class="grid grid-cols-1 md:grid-cols-3 gap-6">
       <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
         <div class="flex justify-between items-center">
           <h3 class="text-sm font-semibold text-slate-900">OpenAI (BYOK)</h3>
@@ -243,6 +250,18 @@ async function updateSuggestion(id: number, status: 'accepted_as_draft' | 'dismi
         <input v-model="keyForms.gemini.model_name" placeholder="Model (e.g. gemini-2.0-flash)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
         <input v-model="keyForms.gemini.api_key" type="password" placeholder="AIza... (leave blank to keep existing key)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
         <button @click="saveKey('gemini')" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-xs font-semibold cursor-pointer">Save Gemini Key</button>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <div class="flex justify-between items-center">
+          <h3 class="text-sm font-semibold text-slate-900">DeepSeek (BYOK)</h3>
+          <span :class="configs.deepseek?.key_configured ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'" class="px-2 py-0.5 rounded-full text-[11px] border">
+            {{ configs.deepseek?.key_configured ? 'Encrypted Key Saved' : 'Not Configured' }}
+          </span>
+        </div>
+        <input v-model="keyForms.deepseek.model_name" placeholder="Model (e.g. deepseek-chat)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+        <input v-model="keyForms.deepseek.api_key" type="password" placeholder="sk-... (leave blank to keep existing key)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+        <button @click="saveKey('deepseek')" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-xs font-semibold cursor-pointer">Save DeepSeek Key</button>
       </div>
     </div>
 

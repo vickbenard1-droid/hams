@@ -132,4 +132,35 @@ final class AiAdvisoryTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.status', 'accepted_as_draft');
     }
+
+    public function test_deepseek_super_admin_key_fallback_and_advisory_chat(): void
+    {
+        [$user, $org] = $this->createOrgContext();
+        $admin = User::factory()->create(['is_super_admin' => true]);
+
+        $this->actingAs($admin, 'sanctum')->postJson('/api/v1/admin/ai-settings', [
+            'deepseek_model' => 'deepseek-chat',
+            'deepseek_api_key' => 'sk-deepseek-platform-secret',
+        ])->assertOk()
+            ->assertJsonPath('data.deepseek_key_configured', true)
+            ->assertJsonPath('data.deepseek_model', 'deepseek-chat');
+
+        $this->app['auth']->forgetGuards();
+
+        Http::fake([
+            'https://api.deepseek.com/chat/completions' => Http::response([
+                'choices' => [
+                    ['message' => ['content' => 'DeepSeek advisory: Balance Sheet is reconciled.']],
+                ],
+            ], 200),
+        ]);
+
+        $this->actingAs($user, 'sanctum')->postJson("/api/v1/organisations/{$org->id}/ai/chat", [
+            'prompt' => 'Check my balance sheet.',
+            'provider' => 'deepseek',
+        ])->assertOk()
+            ->assertJsonPath('data.provider', 'deepseek')
+            ->assertJsonPath('data.model', 'deepseek-chat')
+            ->assertJsonPath('data.advisory_only', true);
+    }
 }

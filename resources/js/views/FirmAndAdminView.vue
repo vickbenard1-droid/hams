@@ -31,10 +31,13 @@ const aiForm = ref({
   openai_api_key: '',
   gemini_model: 'gemini-2.0-flash',
   gemini_api_key: '',
+  deepseek_model: 'deepseek-chat',
+  deepseek_api_key: '',
 });
 const aiStatus = ref({
   openai_key_configured: false,
   gemini_key_configured: false,
+  deepseek_key_configured: false,
 });
 const msg = ref('');
 const err = ref('');
@@ -86,9 +89,11 @@ async function loadAiSettings() {
     const res = await hamsApi('/admin/ai-settings');
     aiForm.value.openai_model = res.data.openai_model || 'gpt-4o-mini';
     aiForm.value.gemini_model = res.data.gemini_model || 'gemini-2.0-flash';
+    aiForm.value.deepseek_model = res.data.deepseek_model || 'deepseek-chat';
     aiStatus.value = {
       openai_key_configured: Boolean(res.data.openai_key_configured),
       gemini_key_configured: Boolean(res.data.gemini_key_configured),
+      deepseek_key_configured: Boolean(res.data.deepseek_key_configured),
     };
   } catch (e: any) {
     err.value = e.message;
@@ -104,6 +109,7 @@ async function saveAiSettings() {
     msg.value = 'Platform AI API keys saved securely (AES-256 encrypted in database).';
     aiForm.value.openai_api_key = '';
     aiForm.value.gemini_api_key = '';
+    aiForm.value.deepseek_api_key = '';
     await loadAiSettings();
   } catch (e: any) {
     err.value = e.message;
@@ -166,7 +172,7 @@ async function saveAiSettings() {
         </button>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <!-- Paystack -->
         <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
           <div class="flex items-center justify-between">
@@ -222,7 +228,7 @@ async function saveAiSettings() {
         </button>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <!-- OpenAI -->
         <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
           <div class="flex items-center justify-between">
@@ -256,6 +262,24 @@ async function saveAiSettings() {
           <div>
             <label class="block text-[11px] text-slate-600 mb-1">Google Gemini API Key (leave blank to keep existing)</label>
             <input v-model="aiForm.gemini_api_key" type="password" placeholder="AIza..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
+          </div>
+        </div>
+
+        <!-- DeepSeek -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase text-slate-800">DeepSeek (V3 / Reasoner)</h4>
+            <span :class="aiStatus.deepseek_key_configured ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'" class="px-2 py-0.5 rounded text-[10px] font-semibold">
+              {{ aiStatus.deepseek_key_configured ? 'API Key Configured' : 'Not Configured' }}
+            </span>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">Default DeepSeek Model</label>
+            <input v-model="aiForm.deepseek_model" placeholder="deepseek-chat" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">DeepSeek API Key (leave blank to keep existing)</label>
+            <input v-model="aiForm.deepseek_api_key" type="password" placeholder="sk-..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
           </div>
         </div>
       </div>
