@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Billing\Controllers;
 
 use App\Domains\Billing\Services\PaymentWebhookService;
+use App\Domains\Billing\Services\SystemMailerService;
 use App\Domains\Tenancy\Context\TenantContextManager;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -209,6 +210,22 @@ final class BillingController extends Controller
         $ref = trim((string) ($validated['reference'] ?? ''));
         if ($ref === '') {
             $ref = 'MANUAL-' . strtoupper($validated['payment_method']) . '-' . $now->format('YmdHis');
+        }
+
+        // Send subscription confirmation email to the user(s) of this tenant
+        $recipientUser = $validated['target_type'] === 'user'
+            ? DB::table('users')->where('id', $validated['target_id'])->first()
+            : DB::table('users')->where('primary_tenant_id', $tenantId)->where('is_super_admin', false)->first();
+
+        if ($recipientUser && !empty($recipientUser->email)) {
+            app(SystemMailerService::class)->sendSubscriptionActivatedEmail(
+                toEmail: $recipientUser->email,
+                userName: $recipientUser->name,
+                planName: $plan->name,
+                validUntil: $endsAt->toDateString(),
+                paymentMethod: $validated['payment_method'],
+                reference: $ref,
+            );
         }
 
         return response()->json([

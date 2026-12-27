@@ -80,16 +80,32 @@ final class PaymentWebhookService
             return $existing;
         }
 
+        $endsAt = $plan->billing_cycle === 'annual' ? now()->addYear() : now()->addMonth();
         $id = DB::table('subscriptions')->insertGetId([
             'tenant_id' => $tenantId,
             'plan_id' => $plan->id,
             'status' => 'active',
             'current_period_start' => now(),
-            'current_period_end' => $plan->billing_cycle === 'annual' ? now()->addYear() : now()->addMonth(),
+            'current_period_end' => $endsAt,
             'gateway' => $gateway,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        $tenantUser = DB::table('users')
+            ->where('primary_tenant_id', $tenantId)
+            ->where('is_super_admin', false)
+            ->first();
+        if ($tenantUser && !empty($tenantUser->email)) {
+            app(SystemMailerService::class)->sendSubscriptionActivatedEmail(
+                toEmail: $tenantUser->email,
+                userName: $tenantUser->name,
+                planName: $plan->name,
+                validUntil: $endsAt->toDateString(),
+                paymentMethod: $gateway,
+                reference: $reference,
+            );
+        }
 
         return DB::table('subscriptions')->find($id);
     }

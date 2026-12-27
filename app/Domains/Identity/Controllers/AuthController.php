@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Identity\Controllers;
 
+use App\Domains\Billing\Services\SystemMailerService;
 use App\Domains\Tenancy\Context\TenantContextManager;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Http\Controllers\Controller;
@@ -49,6 +50,8 @@ final class AuthController extends Controller
         ]);
 
         $token = $user->createToken('hams-api')->plainTextToken;
+
+        app(SystemMailerService::class)->sendWelcomeEmail($user->email, $user->name);
 
         return response()->json([
             'user' => $user,
@@ -104,6 +107,8 @@ final class AuthController extends Controller
         ])->save();
 
         $token = $user->createToken('hams-api')->plainTextToken;
+
+        app(SystemMailerService::class)->sendWelcomeEmail($user->email, $user->name);
 
         return response()->json([
             'user' => $user,
