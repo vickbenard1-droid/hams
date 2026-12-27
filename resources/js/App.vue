@@ -10,6 +10,7 @@ import OperationsHubView from './views/OperationsHubView.vue';
 import FirmAndAdminView from './views/FirmAndAdminView.vue';
 import AiAssistantView from './views/AiAssistantView.vue';
 import ExecutiveCharts from './components/ExecutiveCharts.vue';
+import SoniaChatWidget from './components/SoniaChatWidget.vue';
 import { hamsApi } from './services/api';
 
 const el = document.getElementById('app');
@@ -669,5 +670,8 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
         </div>
       </div>
     </div>
+
+    <!-- Sonia Floating In-App Navigation Chatbot (Bottom-Right Corner) -->
+    <SoniaChatWidget />
   </div>
 </template>

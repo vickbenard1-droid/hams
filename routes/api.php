@@ -39,6 +39,8 @@ Route::prefix('v1')->group(function (): void {
 
     Route::get('/branding', [BrandingController::class, 'show']);
 
+    Route::middleware(['auth:sanctum'])->post('/assistant/sonia', [AiController::class, 'askSonia']);
+
     Route::middleware(['auth:sanctum'])->prefix('admin')->group(function (): void {
         Route::get('/platform-stats', [BillingController::class, 'getPlatformStats']);
         Route::patch('/plans/{plan}', [BillingController::class, 'updatePlan']);
