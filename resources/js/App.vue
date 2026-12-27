@@ -12,6 +12,7 @@ import FirmAndAdminView from './views/FirmAndAdminView.vue';
 import AiAssistantView from './views/AiAssistantView.vue';
 import ExecutiveCharts from './components/ExecutiveCharts.vue';
 import SoniaChatWidget from './components/SoniaChatWidget.vue';
+import TeamAndAuditView from './views/TeamAndAuditView.vue';
 import { hamsApi } from './services/api';
 
 const el = document.getElementById('app');
@@ -602,6 +603,9 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
             </div>
           </div>
         </section>
+
+        <!-- 11b. Team, Branches & Audit Trail (Expansion Phase 3) -->
+        <TeamAndAuditView v-else-if="activeNav === 'team' && selectedOrgId" :org-id="selectedOrgId" />
 
         <!-- 12. Accounting Firm Portal & Super Admin Console Sub-Sections -->
         <FirmAndAdminView

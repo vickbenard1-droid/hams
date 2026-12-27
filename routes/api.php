@@ -15,6 +15,7 @@ use App\Domains\Receivables\Controllers\ReceivablesController;
 use App\Domains\Tenancy\Controllers\BrandingController;
 use App\Domains\Tenancy\Controllers\FirmPortalController;
 use App\Domains\Tenancy\Controllers\OrganisationController;
+use App\Domains\Tenancy\Controllers\TeamAndAuditController;
 use App\Domains\Tenancy\Middleware\ResolveTenantContext;
 use App\Domains\Tenancy\Middleware\VerifyOrganisationAccess;
 use Illuminate\Support\Facades\Route;
@@ -78,6 +79,9 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware(['auth:sanctum', VerifyOrganisationAccess::class, RequireActiveSubscriptionForWrites::class])->prefix('organisations/{organisation}')->group(function (): void {
         Route::get('/branches', [OrganisationController::class, 'listBranches']);
         Route::post('/branches', [OrganisationController::class, 'storeBranch']);
+        Route::get('/team', [TeamAndAuditController::class, 'listTeam']);
+        Route::post('/team', [TeamAndAuditController::class, 'addMember']);
+        Route::get('/audit-logs', [TeamAndAuditController::class, 'listAuditLogs']);
 
         Route::prefix('accounting')->group(function (): void {
             Route::post('/coa/seed-nigeria-ifrs', [AccountingConfigController::class, 'seedNigeriaIfrsCoa']);

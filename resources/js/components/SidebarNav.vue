@@ -14,6 +14,7 @@ export type NavKey =
   | 'payroll'
   | 'ai'
   | 'subscription'
+  | 'team'
   | 'firm'
   | 'admin-overview'
   | 'admin-gateways'
@@ -61,6 +62,7 @@ const groups: { title: string; superAdminOnly?: boolean; items: { key: NavKey; l
     items: [
       { key: 'ai', label: 'AI Advisor & OCR', phase: 'BYOK' },
       { key: 'subscription', label: 'Subscription & Billing' },
+      { key: 'team', label: 'Team, Branches & Audit' },
       { key: 'firm', label: 'Accounting Firm Portal', phase: 'P6' },
     ],
   },
