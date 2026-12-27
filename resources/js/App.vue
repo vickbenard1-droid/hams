@@ -379,14 +379,14 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
 
       <!-- Main Workspace -->
       <main class="p-4 sm:p-6 space-y-6 max-w-7xl w-full mx-auto">
-        <!-- Read-Only Subscription Lock Banner for Unsubscribed SaaS Users -->
+        <!-- Read-Only Subscription Lock Banner for Unsubscribed SaaS Users (Visible on Every Page) -->
         <div v-if="!hasActiveSubscription && !user?.is_super_admin" class="p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 flex flex-wrap items-center justify-between gap-3">
           <div class="text-xs">
-            <p class="font-bold text-sm">Read-Only Preview Mode — Subscription Required</p>
-            <p class="mt-0.5">You can explore your dashboard and all modules, but creating records or posting transactions is locked until you activate a subscription.</p>
+            <p class="font-bold text-sm">Subscribe to Enjoy Full Features</p>
+            <p class="mt-0.5">You are viewing this page in Read-Only Preview Mode. Subscribe to a plan to create organisations, post journals, issue invoices, and unlock all accounting features.</p>
           </div>
-          <button @click="showSubscribeModal = !showSubscribeModal" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer">
-            {{ showSubscribeModal ? 'Hide Plans' : 'Subscribe Now' }}
+          <button @click="activeNav = 'subscription'" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer">
+            View Plans &amp; Subscribe
           </button>
         </div>
 
@@ -609,6 +609,31 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
           :user-email="user?.email || ''"
           :deployment-mode="meta.deploymentMode"
         />
+
+        <!-- Fallback when an org-scoped module is opened before creating an organisation -->
+        <section v-else class="bg-white rounded-xl border border-slate-200 p-8 text-center space-y-4">
+          <template v-if="!hasActiveSubscription && !user?.is_super_admin">
+            <h2 class="text-base font-bold text-slate-900">Subscribe to Enjoy This Feature</h2>
+            <p class="text-xs text-slate-600 max-w-md mx-auto">
+              Activate a subscription plan to create your organisation and start using Journals, General Ledger, Sales Invoices, Supplier Bills, Banking, and AI Advisory.
+            </p>
+            <button @click="activeNav = 'subscription'" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer">
+              Subscribe Now
+            </button>
+          </template>
+          <template v-else>
+            <h2 class="text-base font-bold text-slate-900">Create Your First Organisation to Start</h2>
+            <p class="text-xs text-slate-600 max-w-md mx-auto">
+              Your subscription is active! Enter your business or organisation name below to initialize your workspace and Nigeria/IFRS Chart of Accounts.
+            </p>
+            <div class="flex flex-wrap items-center justify-center gap-2 max-w-md mx-auto">
+              <input v-model="form.orgName" placeholder="e.g. Acme Trading Ltd" class="flex-1 min-w-[200px] px-3.5 py-2 border border-slate-300 rounded-lg text-xs" />
+              <button @click="createOrg" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer">
+                Create Organisation
+              </button>
+            </div>
+          </template>
+        </section>
       </main>
     </div>
 
