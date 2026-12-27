@@ -8,11 +8,8 @@ const props = defineProps<{
   deploymentMode: string;
 }>();
 
-const plans = [
-  { code: 'starter', name: 'Starter Business', price: '₦25,000 / mo', limits: '1 Org • 3 Users • Core Accounting & AR/AP' },
-  { code: 'professional', name: 'Professional & Accounting Firms', price: '₦75,000 / mo', limits: '10 Orgs • Multi-Client Delegation • Inventory & Payroll' },
-  { code: 'enterprise', name: 'Enterprise Multi-Company', price: '₦250,000 / mo', limits: 'Unlimited Orgs • IFRS 10/11/28 Consolidation • Dedicated DB Tier' },
-];
+const plans = ref<any[]>([]);
+const savingPlanId = ref<number | null>(null);
 
 const gwForm = ref({
   paystack_public_key: '',
@@ -62,11 +59,45 @@ const platformStats = ref({
 onMounted(() => {
   if (props.mode === 'superadmin') {
     loadPlatformStats();
+    loadPlans();
     loadPaymentSettings();
     loadAiSettings();
     loadBranding();
   }
 });
+
+async function loadPlans() {
+  try {
+    const res = await hamsApi('/billing/plans');
+    plans.value = (res.data || []).map((p: any) => ({
+      ...p,
+      price: Number(p.price).toFixed(2),
+    }));
+  } catch (e: any) {
+    err.value = e.message;
+  }
+}
+
+async function savePlan(p: any) {
+  savingPlanId.value = p.id;
+  err.value = '';
+  msg.value = '';
+  try {
+    await hamsApi(`/admin/plans/${p.id}`, 'PATCH', {
+      name: p.name,
+      price: Number(p.price),
+      currency_code: p.currency_code,
+      billing_cycle: p.billing_cycle,
+      trial_days: Number(p.trial_days ?? 14),
+    });
+    msg.value = `Updated "${p.name}" to ${p.currency_code} ${Number(p.price).toLocaleString()} / ${p.billing_cycle}.`;
+    await loadPlans();
+  } catch (e: any) {
+    err.value = e.message;
+  } finally {
+    savingPlanId.value = null;
+  }
+}
 
 async function loadPlatformStats() {
   try {
@@ -431,15 +462,49 @@ async function saveBranding() {
       </div>
     </div>
 
-    <!-- Commercial SaaS Plans -->
+    <!-- Commercial SaaS Plans (Editable) -->
     <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-      <h3 class="text-sm font-semibold text-slate-900">Commercial SaaS Subscription Tiers (Pre-Seeded)</h3>
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">Commercial SaaS Subscription Tiers (Live Editable)</h3>
+          <p class="text-xs text-slate-500">Adjust plan names, currencies, billing cycles, and prices — changes apply immediately to Paystack &amp; Stripe checkouts.</p>
+        </div>
+      </div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div v-for="p in plans" :key="p.code" class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
-          <div class="text-xs font-semibold uppercase text-emerald-700">{{ p.code }}</div>
-          <div class="text-base font-bold text-slate-900">{{ p.name }}</div>
-          <div class="text-lg font-bold text-slate-900 tabular-nums">{{ p.price }}</div>
-          <div class="text-xs text-slate-500">{{ p.limits }}</div>
+        <div v-for="p in plans" :key="p.id" class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase text-emerald-700">{{ p.code }}</span>
+            <span class="text-[10px] text-slate-500">ID #{{ p.id }}</span>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">Plan Name</label>
+            <input v-model="p.name" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1">Currency</label>
+              <select v-model="p.currency_code" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
+                <option value="NGN">NGN</option><option value="USD">USD</option><option value="GBP">GBP</option><option value="EUR">EUR</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1">Cycle</label>
+              <select v-model="p.billing_cycle" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
+                <option value="monthly">Monthly</option><option value="annual">Annual</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">Price ({{ p.currency_code }})</label>
+            <input v-model="p.price" type="number" step="0.01" min="0" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold tabular-nums" />
+          </div>
+          <button
+            @click="savePlan(p)"
+            :disabled="savingPlanId === p.id"
+            class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer"
+          >
+            {{ savingPlanId === p.id ? 'Saving...' : 'Save Plan Price' }}
+          </button>
         </div>
       </div>
     </div>

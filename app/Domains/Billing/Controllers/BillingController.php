@@ -138,6 +138,50 @@ final class BillingController extends Controller
         ]);
     }
 
+    public function updatePlan(Request $request, int $plan): JsonResponse
+    {
+        abort_unless($request->user()?->is_super_admin, 403, 'Super Administrator privileges required.');
+
+        $validated = $request->validate([
+            'name' => ['sometimes', 'string', 'max:120'],
+            'price' => ['required', 'numeric', 'min:0'],
+            'currency_code' => ['sometimes', 'string', 'size:3'],
+            'billing_cycle' => ['sometimes', 'string', 'in:monthly,annual'],
+            'trial_days' => ['sometimes', 'integer', 'min:0', 'max:365'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        $update = [
+            'price' => number_format((float) $validated['price'], 4, '.', ''),
+            'updated_at' => now(),
+        ];
+        if (isset($validated['name'])) {
+            $update['name'] = trim($validated['name']);
+        }
+        if (isset($validated['currency_code'])) {
+            $update['currency_code'] = strtoupper($validated['currency_code']);
+        }
+        if (isset($validated['billing_cycle'])) {
+            $update['billing_cycle'] = $validated['billing_cycle'];
+        }
+        if (isset($validated['trial_days'])) {
+            $update['trial_days'] = (int) $validated['trial_days'];
+        }
+        if (isset($validated['is_active'])) {
+            $update['is_active'] = (bool) $validated['is_active'];
+        }
+
+        $affected = DB::table('subscription_plans')->where('id', $plan)->update($update);
+        if ($affected === 0) {
+            return response()->json(['message' => 'Subscription plan not found.'], 404);
+        }
+
+        return response()->json([
+            'message' => 'Subscription plan price updated.',
+            'data' => DB::table('subscription_plans')->find($plan),
+        ]);
+    }
+
     public function checkout(Request $request, TenantContextManager $ctxMgr, PaymentWebhookService $svc): JsonResponse
     {
         $ctx = $ctxMgr->require();
