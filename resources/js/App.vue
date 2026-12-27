@@ -45,6 +45,8 @@ const mobileMenuOpen = ref(false);
 const hasActiveSubscription = ref(true);
 const subscriptionPlanCode = ref<string | null>(null);
 const showSubscribeModal = ref(false);
+const showPwaInstallModal = ref(false);
+const deferredPwaPrompt = ref<any>(null);
 const billingPlans = ref<any[]>([]);
 const theme = ref<'light' | 'dark'>((localStorage.getItem('hams_theme') as 'light' | 'dark') || 'light');
 
@@ -62,6 +64,10 @@ onMounted(() => {
   applyTheme(theme.value);
   window.addEventListener('online', () => (isOnline.value = true));
   window.addEventListener('offline', () => (isOnline.value = false));
+  window.addEventListener('beforeinstallprompt', (e: Event) => {
+    e.preventDefault();
+    deferredPwaPrompt.value = e;
+  });
   hamsApi('/branding').then((r) => { if (r?.data) branding.value = r.data; }).catch(() => {});
 
   // Handle Google OAuth callback hash (#hams_oauth_token=... or #hams_oauth_error=...)
@@ -159,9 +165,21 @@ async function handleAuth() {
     if (!hasActiveSubscription.value) loadBillingPlans();
     localStorage.setItem('hams_token', data.token);
     statusMsg.value = `Signed in as ${data.user.email}`;
+    if (authMode.value === 'register') {
+      showPwaInstallModal.value = true;
+    }
     await loadOrganisations();
   } catch (e: any) {
     errorMsg.value = e.message;
+  }
+}
+
+async function triggerPwaInstall() {
+  if (deferredPwaPrompt.value) {
+    deferredPwaPrompt.value.prompt();
+    await deferredPwaPrompt.value.userChoice;
+    deferredPwaPrompt.value = null;
+    showPwaInstallModal.value = false;
   }
 }
 
@@ -592,6 +610,39 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
           :deployment-mode="meta.deploymentMode"
         />
       </main>
+    </div>
+
+    <!-- Post-Registration PWA Install Popup Modal -->
+    <div v-if="showPwaInstallModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+      <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 space-y-4">
+        <div class="flex items-center gap-3">
+          <div :style="{ backgroundColor: branding.primary_color }" class="w-10 h-10 rounded-xl text-white flex items-center justify-center font-bold text-lg">
+            {{ branding.app_name.slice(0, 1).toUpperCase() }}
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Install {{ branding.app_name }} App</h3>
+            <p class="text-xs text-slate-500">Add to your phone or desktop for instant access</p>
+          </div>
+        </div>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Install our Progressive Web App (PWA) for a native full-screen accounting experience, faster loading, and offline shell access.
+        </p>
+        <p v-if="!deferredPwaPrompt" class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
+          On iPhone/iPad (Safari): tap <strong>Share</strong> → <strong>Add to Home Screen</strong>. On Chrome/Edge: click the <strong>Install</strong> icon in your browser address bar.
+        </p>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button @click="showPwaInstallModal = false" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">
+            Maybe Later
+          </button>
+          <button
+            v-if="deferredPwaPrompt"
+            @click="triggerPwaInstall"
+            class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+          >
+            Download / Install App
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
