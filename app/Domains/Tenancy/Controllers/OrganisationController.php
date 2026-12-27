@@ -14,10 +14,49 @@ use Illuminate\Support\Facades\DB;
 
 final class OrganisationController extends Controller
 {
-    public function index(TenantContextManager $contextManager): JsonResponse
+    public function index(Request $request, TenantContextManager $contextManager): JsonResponse
     {
         $ctx = $contextManager->require();
-        $orgs = Organisation::query()->where('tenant_id', $ctx->tenantId)->get();
+        $user = $request->user();
+
+        if ($user !== null && $user->is_super_admin) {
+            $orgs = Organisation::query()->where('tenant_id', $ctx->tenantId)->get();
+
+            return response()->json(['data' => $orgs]);
+        }
+
+        $memberOrgIds = DB::table('organisation_users')
+            ->where('user_id', $user?->id)
+            ->where('status', 'active')
+            ->pluck('organisation_id')
+            ->all();
+
+        $delegatedOrgUuids = DB::table('client_delegations as cd')
+            ->join('client_staff_assignments as csa', 'csa.delegation_id', '=', 'cd.id')
+            ->join('firm_staff as fs', 'fs.id', '=', 'csa.firm_staff_id')
+            ->where('cd.status', 'active')
+            ->whereNull('cd.revoked_at')
+            ->where('cd.expires_at', '>', now())
+            ->where('csa.is_active', true)
+            ->where('fs.user_id', $user?->id)
+            ->where('fs.is_active', true)
+            ->pluck('cd.client_organisation_uuid')
+            ->all();
+
+        if (empty($memberOrgIds) && empty($delegatedOrgUuids)) {
+            return response()->json(['data' => []]);
+        }
+
+        $orgs = Organisation::query()
+            ->where(function ($q) use ($memberOrgIds, $delegatedOrgUuids): void {
+                if (!empty($memberOrgIds)) {
+                    $q->whereIn('id', $memberOrgIds);
+                }
+                if (!empty($delegatedOrgUuids)) {
+                    $q->orWhereIn('uuid', $delegatedOrgUuids);
+                }
+            })
+            ->get();
 
         return response()->json(['data' => $orgs]);
     }
