@@ -41,6 +41,17 @@ const err = ref('');
 const saving = ref(false);
 const savingAi = ref(false);
 const savingBrand = ref(false);
+const savingSmtp = ref(false);
+const smtpForm = ref({
+  smtp_host: '',
+  smtp_port: '587',
+  smtp_username: '',
+  smtp_password: '',
+  smtp_encryption: 'tls',
+  smtp_from_address: '',
+  smtp_from_name: 'HAMS Enterprise',
+});
+const smtpPasswordConfigured = ref(false);
 const brandForm = ref({
   app_name: 'HAMS Enterprise',
   tagline: 'Hybrid Accounting Management System',
@@ -72,6 +83,7 @@ onMounted(() => {
     loadPaymentSettings();
     loadAiSettings();
     loadBranding();
+    loadSmtpSettings();
   }
 });
 
@@ -230,6 +242,39 @@ async function saveBranding() {
     err.value = e.message;
   } finally {
     savingBrand.value = false;
+  }
+}
+
+async function loadSmtpSettings() {
+  try {
+    const res = await hamsApi('/admin/smtp-settings');
+    if (res.data) {
+      smtpForm.value.smtp_host = res.data.smtp_host || '';
+      smtpForm.value.smtp_port = res.data.smtp_port || '587';
+      smtpForm.value.smtp_username = res.data.smtp_username || '';
+      smtpForm.value.smtp_encryption = res.data.smtp_encryption || 'tls';
+      smtpForm.value.smtp_from_address = res.data.smtp_from_address || '';
+      smtpForm.value.smtp_from_name = res.data.smtp_from_name || 'HAMS Enterprise';
+      smtpPasswordConfigured.value = Boolean(res.data.smtp_password_configured);
+    }
+  } catch (e: any) {
+    err.value = e.message;
+  }
+}
+
+async function saveSmtpSettings() {
+  savingSmtp.value = true;
+  err.value = '';
+  msg.value = '';
+  try {
+    const res = await hamsApi('/admin/smtp-settings', 'POST', smtpForm.value);
+    msg.value = res.message || 'SMTP settings saved securely.';
+    smtpForm.value.smtp_password = '';
+    await loadSmtpSettings();
+  } catch (e: any) {
+    err.value = e.message;
+  } finally {
+    savingSmtp.value = false;
   }
 }
 </script>
@@ -458,6 +503,58 @@ async function saveBranding() {
             <label class="block text-[11px] text-slate-600 mb-1">DeepSeek API Key (leave blank to keep existing)</label>
             <input v-model="aiForm.deepseek_api_key" type="password" placeholder="sk-..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Email / SMTP Mailer Settings -->
+    <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">Email / SMTP Mailer Settings</h3>
+          <p class="text-xs text-slate-500">Configure your SMTP server so invoice emails and notifications start working immediately (password AES-256 encrypted).</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span :class="smtpPasswordConfigured ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'" class="px-2 py-0.5 rounded text-[10px] font-semibold">
+            {{ smtpPasswordConfigured ? 'SMTP Password Saved' : 'Password Not Set' }}
+          </span>
+          <button @click="saveSmtpSettings" :disabled="savingSmtp" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer">
+            {{ savingSmtp ? 'Saving...' : 'Save SMTP Settings' }}
+          </button>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label class="block text-[11px] text-slate-600 mb-1">SMTP Host</label>
+          <input v-model="smtpForm.smtp_host" placeholder="smtp.gmail.com or mail.yourdomain.com" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-600 mb-1">SMTP Port</label>
+          <input v-model="smtpForm.smtp_port" placeholder="587" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-600 mb-1">Encryption</label>
+          <select v-model="smtpForm.smtp_encryption" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs">
+            <option value="tls">TLS (Port 587)</option>
+            <option value="ssl">SSL (Port 465)</option>
+            <option value="none">None</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-600 mb-1">SMTP Username</label>
+          <input v-model="smtpForm.smtp_username" placeholder="noreply@yourdomain.com" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-600 mb-1">SMTP Password (leave blank to keep existing)</label>
+          <input v-model="smtpForm.smtp_password" type="password" placeholder="App Password / SMTP Secret" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-600 mb-1">From Email Address</label>
+          <input v-model="smtpForm.smtp_from_address" type="email" placeholder="billing@yourdomain.com" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+        </div>
+        <div class="md:col-span-3">
+          <label class="block text-[11px] text-slate-600 mb-1">From Display Name</label>
+          <input v-model="smtpForm.smtp_from_name" placeholder="HAMS Enterprise Billing" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
         </div>
       </div>
     </div>

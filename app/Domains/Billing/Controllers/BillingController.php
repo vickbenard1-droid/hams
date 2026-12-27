@@ -225,6 +225,67 @@ final class BillingController extends Controller
         ]);
     }
 
+    public function getSmtpSettings(Request $request): JsonResponse
+    {
+        abort_unless($request->user()?->is_super_admin, 403, 'Super Administrator privileges required.');
+
+        $keys = ['smtp.host', 'smtp.port', 'smtp.username', 'smtp.password', 'smtp.encryption', 'smtp.from_address', 'smtp.from_name'];
+        $rows = DB::table('system_settings')->whereIn('setting_key', $keys)->get()->keyBy('setting_key');
+
+        return response()->json([
+            'data' => [
+                'smtp_host' => $rows->get('smtp.host')->setting_value ?? '',
+                'smtp_port' => $rows->get('smtp.port')->setting_value ?? '587',
+                'smtp_username' => $rows->get('smtp.username')->setting_value ?? '',
+                'smtp_password_configured' => $rows->has('smtp.password') && !empty($rows->get('smtp.password')->setting_value),
+                'smtp_encryption' => $rows->get('smtp.encryption')->setting_value ?? 'tls',
+                'smtp_from_address' => $rows->get('smtp.from_address')->setting_value ?? '',
+                'smtp_from_name' => $rows->get('smtp.from_name')->setting_value ?? 'HAMS Enterprise',
+            ],
+        ]);
+    }
+
+    public function saveSmtpSettings(Request $request): JsonResponse
+    {
+        abort_unless($request->user()?->is_super_admin, 403, 'Super Administrator privileges required.');
+
+        $v = $request->validate([
+            'smtp_host' => ['required', 'string', 'max:255'],
+            'smtp_port' => ['required', 'string', 'max:10'],
+            'smtp_username' => ['nullable', 'string', 'max:255'],
+            'smtp_password' => ['nullable', 'string', 'max:255'],
+            'smtp_encryption' => ['nullable', 'string', 'in:tls,ssl,none'],
+            'smtp_from_address' => ['required', 'email', 'max:255'],
+            'smtp_from_name' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $plainMap = [
+            'smtp_host' => 'smtp.host',
+            'smtp_port' => 'smtp.port',
+            'smtp_username' => 'smtp.username',
+            'smtp_encryption' => 'smtp.encryption',
+            'smtp_from_address' => 'smtp.from_address',
+            'smtp_from_name' => 'smtp.from_name',
+        ];
+        foreach ($plainMap as $field => $key) {
+            if (array_key_exists($field, $v)) {
+                DB::table('system_settings')->updateOrInsert(
+                    ['setting_key' => $key],
+                    ['setting_value' => (string) ($v[$field] ?? ''), 'is_encrypted' => false, 'updated_at' => now(), 'created_at' => now()]
+                );
+            }
+        }
+
+        if (!empty($v['smtp_password']) && trim((string) $v['smtp_password']) !== '') {
+            DB::table('system_settings')->updateOrInsert(
+                ['setting_key' => 'smtp.password'],
+                ['setting_value' => Crypt::encryptString(trim((string) $v['smtp_password'])), 'is_encrypted' => true, 'updated_at' => now(), 'created_at' => now()]
+            );
+        }
+
+        return response()->json(['message' => 'SMTP mail settings saved securely (password AES-256 encrypted).']);
+    }
+
     public function updatePlan(Request $request, int $plan): JsonResponse
     {
         abort_unless($request->user()?->is_super_admin, 403, 'Super Administrator privileges required.');

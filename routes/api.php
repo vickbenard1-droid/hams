@@ -40,6 +40,8 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/subscriptions/manual-activate', [BillingController::class, 'activateManualSubscription']);
         Route::get('/payment-settings', [BillingController::class, 'getPaymentSettings']);
         Route::post('/payment-settings', [BillingController::class, 'savePaymentSettings']);
+        Route::get('/smtp-settings', [BillingController::class, 'getSmtpSettings']);
+        Route::post('/smtp-settings', [BillingController::class, 'saveSmtpSettings']);
         Route::get('/ai-settings', [AiController::class, 'getAdminAiSettings']);
         Route::post('/ai-settings', [AiController::class, 'saveAdminAiSettings']);
         Route::post('/branding', [BrandingController::class, 'update']);

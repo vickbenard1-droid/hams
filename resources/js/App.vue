@@ -70,7 +70,7 @@ async function bootstrapSession() {
     const me = await hamsApi('/auth/me');
     user.value = me.user;
     hasActiveSubscription.value = me.has_active_subscription !== false;
-    if (!hasActiveSubscription.value) loadBillingPlans();
+    loadBillingPlans();
     await loadOrganisations();
   } catch {
     logout();
@@ -460,7 +460,45 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
         <!-- 10. AI Advisor & Receipt OCR (Integration Phase 2) -->
         <AiAssistantView v-else-if="activeNav === 'ai' && selectedOrgId" :org-id="selectedOrgId" />
 
-        <!-- 11. Accounting Firm Portal & Super Admin Console (UI Phases 5-6) -->
+        <!-- 11. User Subscription & Billing Screen -->
+        <section v-else-if="activeNav === 'subscription'" class="space-y-6">
+          <div class="bg-white rounded-xl border border-slate-200 p-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">Subscription &amp; Billing</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Choose a plan and pay securely via Paystack or Stripe to unlock full accounting &amp; operations access.</p>
+            </div>
+            <span
+              :class="hasActiveSubscription || user?.is_super_admin ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'"
+              class="px-3 py-1 rounded-full border text-xs font-semibold"
+            >
+              {{ user?.is_super_admin ? 'Super Admin (Exempt)' : hasActiveSubscription ? 'Active Subscription' : 'Read-Only Preview (Unsubscribed)' }}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div v-for="p in billingPlans" :key="p.id" class="bg-white rounded-xl border border-slate-200 p-6 flex flex-col justify-between space-y-5">
+              <div class="space-y-2">
+                <div class="text-xs font-semibold uppercase tracking-wider text-emerald-700">{{ p.code }}</div>
+                <h3 class="text-base font-bold text-slate-900">{{ p.name }}</h3>
+                <div class="text-2xl font-bold text-slate-900 tabular-nums">
+                  {{ p.currency_code }} {{ Number(p.price).toLocaleString() }}
+                  <span class="text-xs font-normal text-slate-500">/ {{ p.billing_cycle }}</span>
+                </div>
+                <p class="text-xs text-slate-500">Includes {{ p.trial_days ?? 14 }}-day trial &amp; full double-entry accounting engine.</p>
+              </div>
+              <div class="flex gap-2">
+                <button @click="startCheckout(p.code, 'paystack')" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer">
+                  Pay with Paystack
+                </button>
+                <button @click="startCheckout(p.code, 'stripe')" class="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold cursor-pointer">
+                  Pay with Stripe
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 12. Accounting Firm Portal & Super Admin Console (UI Phases 5-6) -->
         <FirmAndAdminView v-else-if="activeNav === 'firm' || activeNav === 'superadmin'" :mode="activeNav" :user-email="user?.email || ''" :deployment-mode="meta.deploymentMode" />
       </main>
     </div>

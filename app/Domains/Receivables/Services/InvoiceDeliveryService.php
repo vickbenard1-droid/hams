@@ -51,6 +51,30 @@ final class InvoiceDeliveryService
         $body .= "\nThank you for your business.\n— {$orgName} (via HAMS Enterprise)";
 
         if ($channel === 'email') {
+            $smtpRows = DB::table('system_settings')
+                ->whereIn('setting_key', ['smtp.host', 'smtp.port', 'smtp.username', 'smtp.password', 'smtp.encryption', 'smtp.from_address', 'smtp.from_name'])
+                ->get()
+                ->keyBy('setting_key');
+
+            if ($smtpRows->has('smtp.host') && !empty($smtpRows->get('smtp.host')->setting_value)) {
+                $enc = $smtpRows->get('smtp.encryption')->setting_value ?? 'tls';
+                $passRow = $smtpRows->get('smtp.password');
+                $pass = ($passRow && !empty($passRow->setting_value))
+                    ? ($passRow->is_encrypted ? Crypt::decryptString($passRow->setting_value) : $passRow->setting_value)
+                    : null;
+
+                config([
+                    'mail.default' => 'smtp',
+                    'mail.mailers.smtp.host' => $smtpRows->get('smtp.host')->setting_value,
+                    'mail.mailers.smtp.port' => (int) ($smtpRows->get('smtp.port')->setting_value ?? 587),
+                    'mail.mailers.smtp.username' => $smtpRows->get('smtp.username')->setting_value ?: null,
+                    'mail.mailers.smtp.password' => $pass,
+                    'mail.mailers.smtp.encryption' => $enc === 'none' ? null : $enc,
+                    'mail.from.address' => $smtpRows->get('smtp.from_address')->setting_value ?: config('mail.from.address'),
+                    'mail.from.name' => $smtpRows->get('smtp.from_name')->setting_value ?: config('mail.from.name'),
+                ]);
+            }
+
             Mail::raw($body, function ($message) use ($recipient, $orgName, $invNo): void {
                 $message->to($recipient)->subject("Invoice {$invNo} from {$orgName}");
             });
