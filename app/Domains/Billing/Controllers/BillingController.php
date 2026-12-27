@@ -78,6 +78,66 @@ final class BillingController extends Controller
         return response()->json(['status' => 'saved']);
     }
 
+    public function getPlatformStats(Request $request): JsonResponse
+    {
+        abort_unless($request->user()?->is_super_admin, 403, 'Super Administrator privileges required.');
+
+        $totalIndividuals = DB::table('users')->where('is_super_admin', false)->count();
+        $totalOrganisations = DB::table('organisations')->count();
+
+        $subscribedTenantIds = DB::table('subscriptions')
+            ->whereIn('status', ['active', 'trialing'])
+            ->distinct()
+            ->pluck('tenant_id')
+            ->all();
+
+        $customerTenantIds = DB::table('users')
+            ->where('is_super_admin', false)
+            ->whereNotNull('primary_tenant_id')
+            ->distinct()
+            ->pluck('primary_tenant_id')
+            ->all();
+
+        $subscribedCount = count(array_intersect($customerTenantIds, $subscribedTenantIds));
+        $unsubscribedCount = max(0, count($customerTenantIds) - $subscribedCount);
+
+        $orgCountsByTenant = DB::table('organisations')
+            ->select('tenant_id', DB::raw('COUNT(*) as cnt'))
+            ->groupBy('tenant_id')
+            ->pluck('cnt', 'tenant_id')
+            ->all();
+
+        $recentUsers = DB::table('users')
+            ->leftJoin('tenants', 'tenants.id', '=', 'users.primary_tenant_id')
+            ->select('users.id', 'users.name', 'users.email', 'users.is_super_admin', 'users.primary_tenant_id', 'users.created_at', 'tenants.name as tenant_name')
+            ->orderByDesc('users.id')
+            ->limit(15)
+            ->get()
+            ->map(function ($u) use ($subscribedTenantIds, $orgCountsByTenant) {
+                $isSub = $u->is_super_admin || in_array($u->primary_tenant_id, $subscribedTenantIds, true);
+                return [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'email' => $u->email,
+                    'tenant_name' => $u->tenant_name ?? '—',
+                    'organisations_count' => (int) ($orgCountsByTenant[$u->primary_tenant_id] ?? 0),
+                    'status' => $u->is_super_admin ? 'super_admin' : ($isSub ? 'subscribed' : 'unsubscribed'),
+                    'created_at' => $u->created_at,
+                ];
+            })
+            ->all();
+
+        return response()->json([
+            'data' => [
+                'total_individuals' => $totalIndividuals,
+                'total_organisations' => $totalOrganisations,
+                'subscribed_count' => $subscribedCount,
+                'unsubscribed_count' => $unsubscribedCount,
+                'recent_users' => $recentUsers,
+            ],
+        ]);
+    }
+
     public function checkout(Request $request, TenantContextManager $ctxMgr, PaymentWebhookService $svc): JsonResponse
     {
         $ctx = $ctxMgr->require();

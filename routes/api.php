@@ -35,6 +35,7 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/branding', [BrandingController::class, 'show']);
 
     Route::middleware(['auth:sanctum'])->prefix('admin')->group(function (): void {
+        Route::get('/platform-stats', [BillingController::class, 'getPlatformStats']);
         Route::get('/payment-settings', [BillingController::class, 'getPaymentSettings']);
         Route::post('/payment-settings', [BillingController::class, 'savePaymentSettings']);
         Route::get('/ai-settings', [AiController::class, 'getAdminAiSettings']);

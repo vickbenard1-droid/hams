@@ -51,14 +51,31 @@ const brandForm = ref({
   primary_color: '#059669',
   invoice_footer: 'Thank you for your business.',
 });
+const platformStats = ref({
+  total_individuals: 0,
+  total_organisations: 0,
+  subscribed_count: 0,
+  unsubscribed_count: 0,
+  recent_users: [] as any[],
+});
 
 onMounted(() => {
   if (props.mode === 'superadmin') {
+    loadPlatformStats();
     loadPaymentSettings();
     loadAiSettings();
     loadBranding();
   }
 });
+
+async function loadPlatformStats() {
+  try {
+    const res = await hamsApi('/admin/platform-stats');
+    if (res.data) platformStats.value = res.data;
+  } catch (e: any) {
+    err.value = e.message;
+  }
+}
 
 async function loadPaymentSettings() {
   try {
@@ -191,6 +208,68 @@ async function saveBranding() {
 
     <div v-if="err" class="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">{{ err }}</div>
     <div v-if="msg" class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">{{ msg }}</div>
+
+    <!-- Platform Registrations & Subscription Analytics -->
+    <div class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-5">
+          <p class="text-[11px] font-semibold uppercase text-slate-500">Registered Individuals</p>
+          <p class="mt-2 text-2xl font-bold text-slate-900 tabular-nums">{{ platformStats.total_individuals }}</p>
+          <p class="mt-1 text-[11px] text-slate-500">Customer user accounts</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5">
+          <p class="text-[11px] font-semibold uppercase text-slate-500">Registered Organisations</p>
+          <p class="mt-2 text-2xl font-bold text-slate-900 tabular-nums">{{ platformStats.total_organisations }}</p>
+          <p class="mt-1 text-[11px] text-slate-500">Active business entities</p>
+        </div>
+        <div class="bg-white rounded-xl border border-emerald-200 p-5">
+          <p class="text-[11px] font-semibold uppercase text-emerald-700">Subscribed Accounts</p>
+          <p class="mt-2 text-2xl font-bold text-emerald-700 tabular-nums">{{ platformStats.subscribed_count }}</p>
+          <p class="mt-1 text-[11px] text-emerald-600">Active / Trialing plans</p>
+        </div>
+        <div class="bg-white rounded-xl border border-amber-200 p-5">
+          <p class="text-[11px] font-semibold uppercase text-amber-700">Not Subscribed</p>
+          <p class="mt-2 text-2xl font-bold text-amber-700 tabular-nums">{{ platformStats.unsubscribed_count }}</p>
+          <p class="mt-1 text-[11px] text-amber-600">Read-only preview mode</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div class="px-5 py-3 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-600">Recent Registrations &amp; Subscription Status</h3>
+          <button @click="loadPlatformStats" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 cursor-pointer">Refresh</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[600px] text-left text-xs">
+            <thead class="bg-slate-50 text-slate-500 uppercase">
+              <tr>
+                <th class="px-4 py-2.5">Name</th>
+                <th class="px-4 py-2.5">Email</th>
+                <th class="px-4 py-2.5">Tenant</th>
+                <th class="px-4 py-2.5 text-center">Orgs</th>
+                <th class="px-4 py-2.5 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="u in platformStats.recent_users" :key="u.id">
+                <td class="px-4 py-2.5 font-medium text-slate-900">{{ u.name }}</td>
+                <td class="px-4 py-2.5 text-slate-600">{{ u.email }}</td>
+                <td class="px-4 py-2.5 text-slate-600">{{ u.tenant_name }}</td>
+                <td class="px-4 py-2.5 text-center tabular-nums">{{ u.organisations_count }}</td>
+                <td class="px-4 py-2.5 text-right">
+                  <span
+                    :class="u.status === 'super_admin' ? 'bg-slate-900 text-white' : u.status === 'subscribed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase"
+                  >
+                    {{ u.status.replace('_', ' ') }}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
 
     <!-- Payment Gateway Keys Configuration (Paystack & Stripe) -->
     <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
