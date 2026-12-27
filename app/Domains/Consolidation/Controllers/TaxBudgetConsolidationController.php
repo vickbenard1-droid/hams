@@ -14,25 +14,19 @@ final class TaxBudgetConsolidationController extends Controller
 {
     public function taxSummary(int $organisation): JsonResponse
     {
-        $rules = DB::table('tax_rules')
-            ->where(function ($q) use ($organisation): void {
-                $q->whereNull('organisation_id')->orWhere('organisation_id', $organisation);
-            })
-            ->orderBy('jurisdiction_code')
-            ->limit(25)
-            ->get();
+        $rules = DB::table('tax_rules')->limit(25)->get();
 
         $taxAccounts = DB::table('chart_of_accounts as coa')
-            ->leftJoin('account_balances as ab', function ($join) use ($organisation): void {
-                $join->on('ab.account_id', '=', 'coa.id')->where('ab.organisation_id', '=', $organisation);
+            ->leftJoin('journal_entry_lines as jel', function ($join) use ($organisation): void {
+                $join->on('jel.account_id', '=', 'coa.id')->where('jel.organisation_id', '=', $organisation);
             })
             ->where('coa.organisation_id', $organisation)
             ->whereIn('coa.code', ['2100', '2110', '2120', '2200', '1150'])
             ->select(
                 'coa.code',
                 'coa.name',
-                DB::raw('COALESCE(SUM(ab.debit_total), 0) as total_debit'),
-                DB::raw('COALESCE(SUM(ab.credit_total), 0) as total_credit')
+                DB::raw('COALESCE(SUM(jel.debit_functional), 0) as total_debit'),
+                DB::raw('COALESCE(SUM(jel.credit_functional), 0) as total_credit')
             )
             ->groupBy('coa.code', 'coa.name')
             ->get();
