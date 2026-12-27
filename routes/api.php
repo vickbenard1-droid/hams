@@ -12,6 +12,7 @@ use App\Domains\Identity\Controllers\GoogleAuthController;
 use App\Domains\Payables\Controllers\PayablesAndBankingController;
 use App\Domains\Receivables\Controllers\ReceivablesController;
 use App\Domains\Tenancy\Controllers\BrandingController;
+use App\Domains\Tenancy\Controllers\FirmPortalController;
 use App\Domains\Tenancy\Controllers\OrganisationController;
 use App\Domains\Tenancy\Middleware\ResolveTenantContext;
 use App\Domains\Tenancy\Middleware\VerifyOrganisationAccess;
@@ -58,6 +59,14 @@ Route::prefix('v1')->group(function (): void {
 
     Route::post('/webhooks/paystack', [BillingController::class, 'paystackWebhook']);
     Route::post('/webhooks/stripe', [BillingController::class, 'stripeWebhook']);
+
+    Route::middleware(['auth:sanctum', ResolveTenantContext::class, RequireActiveSubscriptionForWrites::class])->prefix('firm')->group(function (): void {
+        Route::get('/overview', [FirmPortalController::class, 'overview']);
+        Route::post('/register', [FirmPortalController::class, 'registerFirm']);
+        Route::post('/{firm}/staff', [FirmPortalController::class, 'inviteStaff']);
+        Route::post('/{firm}/delegations/request', [FirmPortalController::class, 'requestDelegation']);
+        Route::post('/delegations/{delegation}/respond', [FirmPortalController::class, 'respondDelegation']);
+    });
 
     Route::middleware(['auth:sanctum', ResolveTenantContext::class, RequireActiveSubscriptionForWrites::class])->group(function (): void {
         Route::get('/organisations', [OrganisationController::class, 'index']);

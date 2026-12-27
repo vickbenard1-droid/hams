@@ -81,8 +81,22 @@ const manualSub = ref({
 });
 const activatingSub = ref(false);
 
+// Accounting Firm Portal state
+const firmData = ref<any>({
+  firms: [],
+  staff: [],
+  outgoing_delegations: [],
+  incoming_delegations: [],
+  my_organisations: [],
+});
+const firmRegForm = ref({ firm_name: '', license_number: '', country_code: 'NG' });
+const staffForm = ref({ firm_id: '' as number | '', email: '', firm_role: 'associate' });
+const delReqForm = ref({ firm_id: '' as number | '', client_organisation_uuid: '', scope_summary: 'Monthly bookkeeping, VAT filing & IFRS reporting', expires_days: 90 });
+
 onMounted(() => {
-  if (props.mode === 'superadmin') {
+  if (props.mode === 'firm') {
+    loadFirmOverview();
+  } else if (props.mode === 'superadmin') {
     loadPlatformStats();
     loadPlans();
     loadPaymentSettings();
@@ -92,6 +106,82 @@ onMounted(() => {
     loadOauthSettings();
   }
 });
+
+async function loadFirmOverview() {
+  try {
+    const res = await hamsApi('/firm/overview');
+    if (res.data) {
+      firmData.value = res.data;
+      if (res.data.firms?.length > 0 && !staffForm.value.firm_id) {
+        staffForm.value.firm_id = res.data.firms[0].id;
+        delReqForm.value.firm_id = res.data.firms[0].id;
+      }
+    }
+  } catch (e: any) {
+    err.value = e.message;
+  }
+}
+
+async function registerFirm() {
+  err.value = '';
+  msg.value = '';
+  try {
+    const res = await hamsApi('/firm/register', 'POST', firmRegForm.value);
+    msg.value = res.message;
+    firmRegForm.value.firm_name = '';
+    firmRegForm.value.license_number = '';
+    await loadFirmOverview();
+  } catch (e: any) {
+    err.value = e.message;
+  }
+}
+
+async function inviteFirmStaff() {
+  if (!staffForm.value.firm_id) return;
+  err.value = '';
+  msg.value = '';
+  try {
+    const res = await hamsApi(`/firm/${staffForm.value.firm_id}/staff`, 'POST', {
+      email: staffForm.value.email,
+      firm_role: staffForm.value.firm_role,
+    });
+    msg.value = res.message;
+    staffForm.value.email = '';
+    await loadFirmOverview();
+  } catch (e: any) {
+    err.value = e.message;
+  }
+}
+
+async function requestClientDelegation() {
+  if (!delReqForm.value.firm_id) return;
+  err.value = '';
+  msg.value = '';
+  try {
+    const res = await hamsApi(`/firm/${delReqForm.value.firm_id}/delegations/request`, 'POST', {
+      client_organisation_uuid: delReqForm.value.client_organisation_uuid,
+      scope_summary: delReqForm.value.scope_summary,
+      expires_days: Number(delReqForm.value.expires_days || 90),
+    });
+    msg.value = res.message;
+    delReqForm.value.client_organisation_uuid = '';
+    await loadFirmOverview();
+  } catch (e: any) {
+    err.value = e.message;
+  }
+}
+
+async function respondDelegation(id: number, action: 'approve' | 'revoke') {
+  err.value = '';
+  msg.value = '';
+  try {
+    const res = await hamsApi(`/firm/delegations/${id}/respond`, 'POST', { action });
+    msg.value = res.message;
+    await loadFirmOverview();
+  } catch (e: any) {
+    err.value = e.message;
+  }
+}
 
 async function loadPlans() {
   try {
@@ -316,26 +406,92 @@ async function saveOauthSettings() {
 
 <template>
   <!-- Accounting Firm & Cross-Tenant Delegation Portal -->
-  <section v-if="mode === 'firm'" class="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
-    <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+  <section v-if="mode === 'firm'" class="space-y-6">
+    <div class="bg-white rounded-xl border border-slate-200 p-6 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h2 class="text-base font-semibold text-slate-900">Accounting Firm & Cross-Tenant Client Delegation Portal</h2>
-        <p class="text-xs text-slate-500">Client-consented, time-bound, instantly revocable access across independent tenants.</p>
+        <h2 class="text-base font-semibold text-slate-900">Accounting Firm &amp; Cross-Tenant Client Delegation Portal</h2>
+        <p class="text-xs text-slate-500">Register your accounting firm, invite staff, request client access, or approve/revoke incoming firm requests.</p>
       </div>
       <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-medium">Zero Implicit Access</span>
     </div>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-      <div class="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-        <p class="font-semibold text-slate-900">1. Engagement & Consent</p>
-        <p class="text-slate-500">Client owner explicitly approves module scope, expiry date, and posting/payment approval limits.</p>
+
+    <div v-if="err" class="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">{{ err }}</div>
+    <div v-if="msg" class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">{{ msg }}</div>
+
+    <!-- Your Organisation UUIDs (Share with your Accountant) -->
+    <div v-if="firmData.my_organisations.length > 0" class="bg-white rounded-xl border border-slate-200 p-5 space-y-2">
+      <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-600">Your Organisation Share IDs (UUID)</h3>
+      <p class="text-xs text-slate-500">Give this UUID to your Chartered Accountant so they can send you a delegation request to approve:</p>
+      <div class="space-y-1.5">
+        <div v-for="o in firmData.my_organisations" :key="o.id" class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+          <span class="font-semibold text-slate-800">{{ o.legal_name }}</span>
+          <code class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-mono text-emerald-700">{{ o.uuid }}</code>
+        </div>
       </div>
-      <div class="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-        <p class="font-semibold text-slate-900">2. Staff Assignments</p>
-        <p class="text-slate-500">Assign Partners, Managers, Associates, and Read-Only Auditors per client organisation.</p>
+    </div>
+
+    <!-- Incoming Client Delegation Requests (Approve / Revoke) -->
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-3 border-b border-slate-200 flex justify-between items-center">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-600">Incoming Accounting Firm Requests ({{ firmData.incoming_delegations.length }})</h3>
       </div>
-      <div class="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-        <p class="font-semibold text-slate-900">3. Instant Revocation & Audit</p>
-        <p class="text-slate-500">Every workspace switch logs to client access logs; revocation returns HTTP 403 immediately.</p>
+      <div v-if="firmData.incoming_delegations.length === 0" class="p-5 text-xs text-slate-400">No accounting firms have requested access to your organisations.</div>
+      <div v-else class="divide-y divide-slate-100">
+        <div v-for="d in firmData.incoming_delegations" :key="d.id" class="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div>
+            <p class="font-semibold text-slate-900">{{ d.firm_name }} → {{ d.client_name }}</p>
+            <p class="text-slate-500">{{ d.scope_summary }} • Status: <strong class="uppercase">{{ d.status }}</strong></p>
+          </div>
+          <div class="flex gap-2">
+            <button v-if="d.status === 'pending'" @click="respondDelegation(d.id, 'approve')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer">Accept &amp; Grant Access</button>
+            <button v-if="d.status === 'active' || d.status === 'pending'" @click="respondDelegation(d.id, 'revoke')" class="px-3 py-1.5 bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 rounded-lg text-xs font-semibold cursor-pointer">Revoke</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Register Firm + Invite Staff + Request Client Delegation -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- 1. Register Firm -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <h3 class="text-sm font-semibold text-slate-900">1. Register Accounting Firm</h3>
+        <input v-model="firmRegForm.firm_name" placeholder="Firm Name (e.g. Apex Chartered Accountants)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+        <input v-model="firmRegForm.license_number" placeholder="ICAN / Practice License # (optional)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+        <button @click="registerFirm" class="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold cursor-pointer">Register Firm</button>
+        <div v-if="firmData.firms.length > 0" class="pt-2 border-t border-slate-100 space-y-1 text-xs">
+          <p class="text-[11px] font-semibold text-slate-500 uppercase">Your Firms:</p>
+          <div v-for="f in firmData.firms" :key="f.id" class="text-slate-700 font-medium">• {{ f.firm_name }} ({{ f.firm_role }})</div>
+        </div>
+      </div>
+
+      <!-- 2. Invite Staff -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <h3 class="text-sm font-semibold text-slate-900">2. Invite Firm Staff</h3>
+        <select v-model="staffForm.firm_id" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs">
+          <option value="">Select Firm...</option>
+          <option v-for="f in firmData.firms" :key="f.id" :value="f.id">{{ f.firm_name }}</option>
+        </select>
+        <input v-model="staffForm.email" type="email" placeholder="Staff Registered Email" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+        <select v-model="staffForm.firm_role" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs">
+          <option value="partner">Partner</option>
+          <option value="manager">Manager</option>
+          <option value="associate">Associate</option>
+          <option value="auditor">Auditor (Read-Only)</option>
+          <option value="admin">Firm Admin</option>
+        </select>
+        <button @click="inviteFirmStaff" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer">Add Staff Member</button>
+      </div>
+
+      <!-- 3. Request Client Delegation -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <h3 class="text-sm font-semibold text-slate-900">3. Request Client Access</h3>
+        <select v-model="delReqForm.firm_id" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs">
+          <option value="">Select Firm...</option>
+          <option v-for="f in firmData.firms" :key="f.id" :value="f.id">{{ f.firm_name }}</option>
+        </select>
+        <input v-model="delReqForm.client_organisation_uuid" placeholder="Client Organisation UUID" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono" />
+        <input v-model="delReqForm.scope_summary" placeholder="Engagement Scope" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+        <button @click="requestClientDelegation" class="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold cursor-pointer">Send Delegation Request</button>
       </div>
     </div>
   </section>
