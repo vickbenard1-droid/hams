@@ -7,6 +7,7 @@ use App\Domains\Accounting\Controllers\JournalAndReportController;
 use App\Domains\AI\Controllers\AiController;
 use App\Domains\Billing\Controllers\BillingController;
 use App\Domains\Billing\Middleware\RequireActiveSubscriptionForWrites;
+use App\Domains\Consolidation\Controllers\TaxBudgetConsolidationController;
 use App\Domains\Identity\Controllers\AuthController;
 use App\Domains\Identity\Controllers\GoogleAuthController;
 use App\Domains\Inventory\Controllers\OperationsController;
@@ -111,10 +112,13 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/invoices', [ReceivablesController::class, 'storeInvoice']);
             Route::post('/invoices/{invoice}/deliver', [ReceivablesController::class, 'deliverInvoice']);
             Route::post('/receipts', [ReceivablesController::class, 'storeReceipt']);
+            Route::get('/ageing', [ReceivablesController::class, 'ageingSummary']);
         });
 
         Route::prefix('payables')->group(function (): void {
+            Route::get('/suppliers', [PayablesAndBankingController::class, 'listSuppliers']);
             Route::post('/suppliers', [PayablesAndBankingController::class, 'storeSupplier']);
+            Route::get('/bills', [PayablesAndBankingController::class, 'listBills']);
             Route::post('/bills', [PayablesAndBankingController::class, 'storeBill']);
             Route::post('/payments', [PayablesAndBankingController::class, 'payBill']);
         });
@@ -131,6 +135,14 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/assets', [OperationsController::class, 'storeAsset']);
             Route::get('/payroll', [OperationsController::class, 'listPayroll']);
             Route::post('/payroll/employees', [OperationsController::class, 'storeEmployee']);
+        });
+
+        Route::prefix('governance')->group(function (): void {
+            Route::get('/tax-summary', [TaxBudgetConsolidationController::class, 'taxSummary']);
+            Route::get('/budgets', [TaxBudgetConsolidationController::class, 'listBudgets']);
+            Route::post('/budgets', [TaxBudgetConsolidationController::class, 'storeBudget']);
+            Route::get('/consolidation', [TaxBudgetConsolidationController::class, 'listConsolidation']);
+            Route::post('/consolidation/groups', [TaxBudgetConsolidationController::class, 'storeConsolidationGroup']);
         });
 
         Route::prefix('ai')->group(function (): void {

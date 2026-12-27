@@ -13,6 +13,7 @@ import AiAssistantView from './views/AiAssistantView.vue';
 import ExecutiveCharts from './components/ExecutiveCharts.vue';
 import SoniaChatWidget from './components/SoniaChatWidget.vue';
 import TeamAndAuditView from './views/TeamAndAuditView.vue';
+import TaxBudgetConsolidationView from './views/TaxBudgetConsolidationView.vue';
 import { hamsApi } from './services/api';
 
 const el = document.getElementById('app');
@@ -538,6 +539,9 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
           </table>
           </div>
         </section>
+
+        <!-- 5b. Tax, Budgets & Group Consolidation (Expansion Phase 5) -->
+        <TaxBudgetConsolidationView v-else-if="activeNav === 'governance' && selectedOrgId" :org-id="selectedOrgId" />
 
         <!-- 6. Sales & Receivables (UI Phase 2) -->
         <ReceivablesView v-else-if="activeNav === 'invoices' && selectedOrgId" :org-id="selectedOrgId" :accounts="accounts" @posted="refreshOrgData" />

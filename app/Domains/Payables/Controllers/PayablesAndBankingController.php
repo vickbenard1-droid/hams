@@ -15,6 +15,26 @@ use Illuminate\Support\Facades\DB;
 
 final class PayablesAndBankingController extends Controller
 {
+    public function listSuppliers(int $organisation): JsonResponse
+    {
+        return response()->json([
+            'data' => DB::table('suppliers')->where('organisation_id', $organisation)->orderByDesc('id')->get(),
+        ]);
+    }
+
+    public function listBills(int $organisation): JsonResponse
+    {
+        $bills = DB::table('supplier_bills as sb')
+            ->leftJoin('suppliers as s', 's.id', '=', 'sb.supplier_id')
+            ->where('sb.organisation_id', $organisation)
+            ->select('sb.*', 's.name as supplier_name')
+            ->orderByDesc('sb.id')
+            ->limit(50)
+            ->get();
+
+        return response()->json(['data' => $bills]);
+    }
+
     public function storeSupplier(Request $request, TenantContextManager $ctxMgr): JsonResponse
     {
         $ctx = $ctxMgr->require();

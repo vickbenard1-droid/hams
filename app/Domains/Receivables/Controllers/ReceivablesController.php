@@ -97,4 +97,34 @@ final class ReceivablesController extends Controller
 
         return response()->json(['data' => $receipt], 201);
     }
+
+    public function ageingSummary(int $organisation): JsonResponse
+    {
+        $open = DB::table('sales_invoices')
+            ->where('organisation_id', $organisation)
+            ->where('balance_due', '>', 0)
+            ->get(['due_date', 'balance_due']);
+
+        $buckets = ['current' => 0.0, 'days_1_30' => 0.0, 'days_31_60' => 0.0, 'days_61_90' => 0.0, 'days_90_plus' => 0.0, 'total' => 0.0];
+        $today = now()->startOfDay();
+
+        foreach ($open as $inv) {
+            $amt = (float) $inv->balance_due;
+            $daysOverdue = (int) \Carbon\Carbon::parse($inv->due_date)->diffInDays($today, false);
+            if ($daysOverdue <= 0) {
+                $buckets['current'] += $amt;
+            } elseif ($daysOverdue <= 30) {
+                $buckets['days_1_30'] += $amt;
+            } elseif ($daysOverdue <= 60) {
+                $buckets['days_31_60'] += $amt;
+            } elseif ($daysOverdue <= 90) {
+                $buckets['days_61_90'] += $amt;
+            } else {
+                $buckets['days_90_plus'] += $amt;
+            }
+            $buckets['total'] += $amt;
+        }
+
+        return response()->json(['data' => array_map(fn ($v) => number_format($v, 2, '.', ''), $buckets)]);
+    }
 }

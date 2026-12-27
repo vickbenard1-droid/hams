@@ -6,6 +6,7 @@ export type NavKey =
   | 'ledger'
   | 'periods'
   | 'reports'
+  | 'governance'
   | 'invoices'
   | 'bills'
   | 'banking'
@@ -44,6 +45,7 @@ const groups: { title: string; superAdminOnly?: boolean; items: { key: NavKey; l
       { key: 'ledger', label: 'General Ledger' },
       { key: 'periods', label: 'Periods, Reversals & FX' },
       { key: 'reports', label: 'Financial Reports' },
+      { key: 'governance', label: 'Tax, Budgets & Consolidation' },
     ],
   },
   {
