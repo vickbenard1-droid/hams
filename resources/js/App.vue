@@ -23,8 +23,8 @@ const isOnline = ref(navigator.onLine);
 const token = ref<string>(localStorage.getItem('hams_token') || '');
 const user = ref<any>(null);
 const activeNav = ref<NavKey>('dashboard');
-const authMode = ref<'login' | 'register'>('login');
-const form = ref({ name: '', email: '', password: '', orgName: '' });
+const authMode = ref<'login' | 'register' | 'forgot' | 'reset'>('login');
+const form = ref({ name: '', email: '', password: '', password_confirmation: '', reset_token: '', orgName: '' });
 const statusMsg = ref('');
 const errorMsg = ref('');
 const orgs = ref<any[]>([]);
@@ -77,6 +77,12 @@ onMounted(() => {
     const params = new URLSearchParams(window.location.hash.slice(1));
     errorMsg.value = params.get('hams_oauth_error') || 'Google sign-in failed.';
     window.history.replaceState(null, '', window.location.pathname);
+  } else if (window.location.hash.includes('hams_reset_token=')) {
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    form.value.reset_token = params.get('hams_reset_token') || '';
+    form.value.email = params.get('email') || '';
+    authMode.value = 'reset';
+    window.history.replaceState(null, '', window.location.pathname);
   }
 
   if (token.value) bootstrapSession();
@@ -119,7 +125,27 @@ async function startCheckout(planCode: string, gateway: 'paystack' | 'stripe') {
 
 async function handleAuth() {
   errorMsg.value = '';
+  statusMsg.value = '';
   try {
+    if (authMode.value === 'forgot') {
+      const res = await hamsApi('/auth/forgot-password', 'POST', { email: form.value.email });
+      statusMsg.value = res.message || 'Password reset link sent to your email.';
+      return;
+    }
+    if (authMode.value === 'reset') {
+      const res = await hamsApi('/auth/reset-password', 'POST', {
+        email: form.value.email,
+        token: form.value.reset_token,
+        password: form.value.password,
+        password_confirmation: form.value.password_confirmation,
+      });
+      statusMsg.value = res.message || 'Password reset successful. Please sign in.';
+      form.value.password = '';
+      form.value.password_confirmation = '';
+      form.value.reset_token = '';
+      authMode.value = 'login';
+      return;
+    }
     const endpoint = authMode.value === 'register' ? '/auth/register' : '/auth/login';
     const data = await hamsApi(endpoint, 'POST', {
       name: form.value.name,
@@ -242,18 +268,27 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
       </div>
 
       <div v-if="errorMsg" class="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">{{ errorMsg }}</div>
+      <div v-if="statusMsg" class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">{{ statusMsg }}</div>
 
       <div class="flex gap-4 border-b border-slate-200 pb-2 text-sm">
         <button @click="authMode = 'login'" :class="authMode === 'login' ? 'text-emerald-700 font-semibold border-b-2 border-emerald-600 pb-2 -mb-2.5' : 'text-slate-500'" class="cursor-pointer">Sign In</button>
         <button @click="authMode = 'register'" :class="authMode === 'register' ? 'text-emerald-700 font-semibold border-b-2 border-emerald-600 pb-2 -mb-2.5' : 'text-slate-500'" class="cursor-pointer">Create Account</button>
+        <button v-if="authMode === 'forgot' || authMode === 'reset'" @click="authMode = 'reset'" :class="authMode === 'forgot' || authMode === 'reset' ? 'text-emerald-700 font-semibold border-b-2 border-emerald-600 pb-2 -mb-2.5' : 'text-slate-500'" class="cursor-pointer">Reset Password</button>
       </div>
 
       <form @submit.prevent="handleAuth" class="space-y-3.5">
         <input v-if="authMode === 'register'" v-model="form.name" placeholder="Full Name" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm" />
         <input v-model="form.email" type="email" placeholder="Work Email" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm" />
-        <input v-model="form.password" type="password" placeholder="Password" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm" />
+        <input v-if="authMode === 'reset'" v-model="form.reset_token" placeholder="Paste Reset Token from Email" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm font-mono" />
+        <input v-if="authMode !== 'forgot'" v-model="form.password" type="password" :placeholder="authMode === 'reset' ? 'New Password (min 12 chars)' : 'Password'" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm" />
+        <input v-if="authMode === 'reset'" v-model="form.password_confirmation" type="password" placeholder="Confirm New Password" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm" />
+        <div v-if="authMode === 'login'" class="flex justify-end">
+          <button type="button" @click="authMode = 'forgot'; errorMsg = ''; statusMsg = ''" class="text-xs text-emerald-700 hover:underline cursor-pointer">
+            Forgot password?
+          </button>
+        </div>
         <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-sm cursor-pointer">
-          {{ authMode === 'login' ? 'Sign In to Workspace' : 'Create Account' }}
+          {{ authMode === 'login' ? 'Sign In to Workspace' : authMode === 'register' ? 'Create Account' : authMode === 'forgot' ? 'Send Password Reset Link' : 'Set New Password' }}
         </button>
       </form>
 

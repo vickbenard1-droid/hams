@@ -118,6 +118,24 @@ final class SystemMailerService
         $this->safeSend($toEmail, "Subscription Activated — {$planName} ({$appName})", $body);
     }
 
+    public function sendPasswordResetEmail(string $toEmail, string $userName, string $resetToken): void
+    {
+        $appName = DB::table('system_settings')->where('setting_key', 'branding.app_name')->value('setting_value') ?: 'HAMS Enterprise';
+        $appUrl = rtrim((string) config('app.url', 'https://ham.solidschooldigitals.xyz'), '/');
+        $resetUrl = $appUrl . '/#hams_reset_token=' . urlencode($resetToken) . '&email=' . urlencode($toEmail);
+
+        $body = "Hello {$userName},\n\n"
+            . "We received a request to reset your {$appName} password.\n\n"
+            . "Click the link below to create a new password (valid for 60 minutes):\n"
+            . "{$resetUrl}\n\n"
+            . "Or enter this reset token manually on the Reset Password screen:\n"
+            . "{$resetToken}\n\n"
+            . "If you did not request a password reset, you can safely ignore this email.\n\n"
+            . "Best regards,\nThe {$appName} Team";
+
+        $this->safeSend($toEmail, "Reset Your {$appName} Password", $body);
+    }
+
     private function safeSend(string $toEmail, string $subject, string $body): void
     {
         try {

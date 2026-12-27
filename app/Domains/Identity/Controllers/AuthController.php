@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
 final class AuthController extends Controller
@@ -173,5 +174,72 @@ final class AuthController extends Controller
         $request->user()?->currentAccessToken()?->delete();
 
         return response()->json(['status' => 'logged_out']);
+    }
+
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        $user = User::query()->where('email', strtolower(trim($validated['email'])))->first();
+        if ($user !== null) {
+            $plainToken = Str::random(48);
+            DB::table('password_reset_tokens')->updateOrInsert(
+                ['email' => $user->email],
+                [
+                    'token' => Hash::make($plainToken),
+                    'created_at' => now(),
+                ]
+            );
+
+            app(SystemMailerService::class)->sendPasswordResetEmail($user->email, $user->name, $plainToken);
+        }
+
+        return response()->json([
+            'message' => 'If an account exists with that email, a password reset link has been sent.',
+        ]);
+    }
+
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'token' => ['required', 'string'],
+            'password' => ['required', 'string', Password::min(12), 'confirmed'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $record = DB::table('password_reset_tokens')->where('email', $email)->first();
+
+        if (
+            $record === null
+            || !Hash::check($validated['token'], (string) $record->token)
+            || now()->diffInMinutes($record->created_at, true) > 60
+        ) {
+            return response()->json([
+                'error' => ['code' => 'INVALID_RESET_TOKEN', 'message' => 'This password reset link or token is invalid or has expired.'],
+            ], 422);
+        }
+
+        $user = User::query()->where('email', $email)->first();
+        if ($user === null) {
+            return response()->json([
+                'error' => ['code' => 'USER_NOT_FOUND', 'message' => 'Account not found.'],
+            ], 404);
+        }
+
+        $user->forceFill([
+            'password' => $validated['password'],
+            'failed_login_attempts' => 0,
+            'locked_until' => null,
+        ])->save();
+
+        $user->tokens()->delete();
+        DB::table('password_reset_tokens')->where('email', $email)->delete();
+
+        return response()->json([
+            'message' => 'Your password has been reset successfully. You can now sign in with your new password.',
+        ]);
     }
 }
