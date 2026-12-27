@@ -547,8 +547,8 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
         <!-- 8. Banking & Split-Pane Reconciliation (UI Phase 3) -->
         <BankingView v-else-if="activeNav === 'banking' && selectedOrgId" :org-id="selectedOrgId" :accounts="accounts" />
 
-        <!-- 9. Inventory, Fixed Assets & Payroll (UI Phase 4) -->
-        <OperationsHubView v-else-if="activeNav === 'inventory' || activeNav === 'assets' || activeNav === 'payroll'" :mode="activeNav" />
+        <!-- 9. Inventory, Fixed Assets & Payroll (Expansion Phase 2) -->
+        <OperationsHubView v-else-if="(activeNav === 'inventory' || activeNav === 'assets' || activeNav === 'payroll') && selectedOrgId" :org-id="selectedOrgId" :mode="activeNav" />
 
         <!-- 10. AI Advisor & Receipt OCR (Blocked on Starter Plan) -->
         <section

@@ -9,6 +9,7 @@ use App\Domains\Billing\Controllers\BillingController;
 use App\Domains\Billing\Middleware\RequireActiveSubscriptionForWrites;
 use App\Domains\Identity\Controllers\AuthController;
 use App\Domains\Identity\Controllers\GoogleAuthController;
+use App\Domains\Inventory\Controllers\OperationsController;
 use App\Domains\Payables\Controllers\PayablesAndBankingController;
 use App\Domains\Receivables\Controllers\ReceivablesController;
 use App\Domains\Tenancy\Controllers\BrandingController;
@@ -117,6 +118,15 @@ Route::prefix('v1')->group(function (): void {
         Route::prefix('banking')->group(function (): void {
             Route::post('/accounts', [PayablesAndBankingController::class, 'storeBankAccount']);
             Route::post('/reconciliations', [PayablesAndBankingController::class, 'reconcile']);
+        });
+
+        Route::prefix('operations')->group(function (): void {
+            Route::get('/inventory', [OperationsController::class, 'listInventory']);
+            Route::post('/inventory/products', [OperationsController::class, 'storeProduct']);
+            Route::get('/assets', [OperationsController::class, 'listAssets']);
+            Route::post('/assets', [OperationsController::class, 'storeAsset']);
+            Route::get('/payroll', [OperationsController::class, 'listPayroll']);
+            Route::post('/payroll/employees', [OperationsController::class, 'storeEmployee']);
         });
 
         Route::prefix('ai')->group(function (): void {
