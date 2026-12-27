@@ -8,6 +8,7 @@ use App\Domains\AI\Controllers\AiController;
 use App\Domains\Billing\Controllers\BillingController;
 use App\Domains\Billing\Middleware\RequireActiveSubscriptionForWrites;
 use App\Domains\Identity\Controllers\AuthController;
+use App\Domains\Identity\Controllers\GoogleAuthController;
 use App\Domains\Payables\Controllers\PayablesAndBankingController;
 use App\Domains\Receivables\Controllers\ReceivablesController;
 use App\Domains\Tenancy\Controllers\BrandingController;
@@ -20,6 +21,8 @@ Route::prefix('v1')->group(function (): void {
     Route::prefix('auth')->group(function (): void {
         Route::post('/register', [AuthController::class, 'register']);
         Route::post('/login', [AuthController::class, 'login']);
+        Route::get('/google/redirect', [GoogleAuthController::class, 'redirect']);
+        Route::get('/google/callback', [GoogleAuthController::class, 'callback']);
 
         Route::middleware(['auth:sanctum', ResolveTenantContext::class])->group(function (): void {
             Route::get('/me', [AuthController::class, 'me']);
@@ -42,6 +45,8 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/payment-settings', [BillingController::class, 'savePaymentSettings']);
         Route::get('/smtp-settings', [BillingController::class, 'getSmtpSettings']);
         Route::post('/smtp-settings', [BillingController::class, 'saveSmtpSettings']);
+        Route::get('/oauth-settings', [GoogleAuthController::class, 'getAdminOauthSettings']);
+        Route::post('/oauth-settings', [GoogleAuthController::class, 'saveAdminOauthSettings']);
         Route::get('/ai-settings', [AiController::class, 'getAdminAiSettings']);
         Route::post('/ai-settings', [AiController::class, 'saveAdminAiSettings']);
         Route::post('/branding', [BrandingController::class, 'update']);

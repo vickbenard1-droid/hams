@@ -43,6 +43,10 @@ const saving = ref(false);
 const savingAi = ref(false);
 const savingBrand = ref(false);
 const savingSmtp = ref(false);
+const savingOauth = ref(false);
+const oauthForm = ref({ google_client_id: '', google_client_secret: '' });
+const oauthSecretConfigured = ref(false);
+const oauthCallbackUrl = ref('https://ham.solidschooldigitals.xyz/api/v1/auth/google/callback');
 const smtpForm = ref({
   smtp_host: '',
   smtp_port: '587',
@@ -85,6 +89,7 @@ onMounted(() => {
     loadAiSettings();
     loadBranding();
     loadSmtpSettings();
+    loadOauthSettings();
   }
 });
 
@@ -276,6 +281,35 @@ async function saveSmtpSettings() {
     err.value = e.message;
   } finally {
     savingSmtp.value = false;
+  }
+}
+
+async function loadOauthSettings() {
+  try {
+    const res = await hamsApi('/admin/oauth-settings');
+    if (res.data) {
+      oauthForm.value.google_client_id = res.data.google_client_id || '';
+      oauthSecretConfigured.value = Boolean(res.data.google_client_secret_configured);
+      if (res.data.callback_url) oauthCallbackUrl.value = res.data.callback_url;
+    }
+  } catch (e: any) {
+    err.value = e.message;
+  }
+}
+
+async function saveOauthSettings() {
+  savingOauth.value = true;
+  err.value = '';
+  msg.value = '';
+  try {
+    const res = await hamsApi('/admin/oauth-settings', 'POST', oauthForm.value);
+    msg.value = res.message || 'Google OAuth credentials saved.';
+    oauthForm.value.google_client_secret = '';
+    await loadOauthSettings();
+  } catch (e: any) {
+    err.value = e.message;
+  } finally {
+    savingOauth.value = false;
   }
 }
 </script>
@@ -592,6 +626,35 @@ async function saveSmtpSettings() {
           <label class="block text-[11px] text-slate-600 mb-1">Invoice &amp; Report Footer Note</label>
           <input v-model="brandForm.invoice_footer" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
         </div>
+      </div>
+
+      <!-- Google OAuth 2.0 Sign-In Credentials -->
+      <div class="mt-4 pt-5 border-t border-slate-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-semibold text-slate-900">Google Sign-In / Sign-Up (OAuth 2.0)</h4>
+            <p class="text-xs text-slate-500">Add your Google Cloud OAuth Client ID &amp; Secret so users can register/sign in with Google.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span :class="oauthSecretConfigured ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'" class="px-2 py-0.5 rounded text-[10px] font-semibold">
+              {{ oauthSecretConfigured ? 'Secret Saved' : 'Not Configured' }}
+            </span>
+            <button @click="saveOauthSettings" :disabled="savingOauth" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold cursor-pointer">
+              {{ savingOauth ? 'Saving...' : 'Save Google OAuth' }}
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">Google OAuth Client ID</label>
+            <input v-model="oauthForm.google_client_id" placeholder="xxxx.apps.googleusercontent.com" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">Google OAuth Client Secret (leave blank to keep existing)</label>
+            <input v-model="oauthForm.google_client_secret" type="password" placeholder="GOCSPX-..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono" />
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500">Authorized Redirect URI for Google Cloud Console: <code class="text-slate-700">{{ oauthCallbackUrl }}</code></p>
       </div>
     </div>
 
