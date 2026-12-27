@@ -15,6 +15,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 final class JournalAndReportController extends Controller
 {
@@ -49,6 +50,118 @@ final class JournalAndReportController extends Controller
         $entry = $posting->post($ctxMgr->require(), $payload);
 
         return response()->json(['data' => $entry], 201);
+    }
+
+    public function bulkImportJournals(
+        Request $request,
+        int $organisation,
+        TenantContextManager $ctxMgr,
+        PeriodManagementService $periods,
+        JournalPostingService $posting
+    ): JsonResponse {
+        $ctx = $ctxMgr->require();
+
+        $validated = $request->validate([
+            'financial_year_name' => ['required', 'string', 'max:50'],
+            'financial_year_start' => ['required', 'date'],
+            'financial_year_end' => ['required', 'date', 'after:financial_year_start'],
+            'rows' => ['required', 'array', 'min:2', 'max:2000'],
+            'rows.*.group_ref' => ['required', 'string', 'max:60'],
+            'rows.*.transaction_date' => ['required', 'date'],
+            'rows.*.description' => ['nullable', 'string', 'max:255'],
+            'rows.*.account_code' => ['required', 'string', 'max:40'],
+            'rows.*.debit' => ['nullable', 'numeric', 'min:0'],
+            'rows.*.credit' => ['nullable', 'numeric', 'min:0'],
+            'rows.*.currency_code' => ['nullable', 'string', 'size:3'],
+            'rows.*.exchange_rate' => ['nullable', 'numeric', 'gt:0'],
+        ]);
+
+        // 1. Ensure the specified Accounting Year & its periods exist
+        $existingFy = DB::table('financial_years')
+            ->where('organisation_id', $organisation)
+            ->where('start_date', '<=', $validated['financial_year_start'])
+            ->where('end_date', '>=', $validated['financial_year_end'])
+            ->first();
+
+        if (!$existingFy) {
+            $periods->createFinancialYearWithPeriods(
+                $ctx,
+                trim($validated['financial_year_name']),
+                $validated['financial_year_start'],
+                $validated['financial_year_end']
+            );
+        }
+
+        // 2. Map account codes -> account IDs for this organisation
+        $accountMap = DB::table('chart_of_accounts')
+            ->where('organisation_id', $organisation)
+            ->pluck('id', 'code')
+            ->all();
+
+        $defaultJournalId = (int) (DB::table('journals')->where('organisation_id', $organisation)->value('id') ?: 1);
+
+        // 3. Group rows by group_ref
+        $grouped = [];
+        foreach ($validated['rows'] as $idx => $row) {
+            $code = trim((string) $row['account_code']);
+            if (!isset($accountMap[$code])) {
+                return response()->json([
+                    'message' => "Row " . ($idx + 1) . ": Account code '{$code}' not found in your Chart of Accounts. Seed or create it first.",
+                ], 422);
+            }
+            $ref = trim((string) $row['group_ref']);
+            $grouped[$ref][] = [
+                'transaction_date' => $row['transaction_date'],
+                'description' => $row['description'] ?? "Excel Import ({$ref})",
+                'account_id' => (int) $accountMap[$code],
+                'debit_transaction' => (string) ($row['debit'] ?? '0'),
+                'credit_transaction' => (string) ($row['credit'] ?? '0'),
+                'transaction_currency' => strtoupper((string) ($row['currency_code'] ?? 'NGN')),
+                'exchange_rate' => (string) ($row['exchange_rate'] ?? '1'),
+            ];
+        }
+
+        // 4. Post all grouped journals atomically through the central JournalPostingService
+        $postedJournals = DB::transaction(function () use ($grouped, $ctx, $defaultJournalId, $posting, $organisation, $validated): array {
+            $results = [];
+            foreach ($grouped as $ref => $groupLines) {
+                $first = $groupLines[0];
+                $idempotencyKey = 'bulk-excel-' . $organisation . '-' . md5($validated['financial_year_name'] . '|' . $ref . '|' . json_encode($groupLines));
+
+                $entry = $posting->post($ctx, [
+                    'journal_id' => $defaultJournalId,
+                    'posting_date' => $first['transaction_date'],
+                    'description' => $first['description'],
+                    'reference' => $ref,
+                    'idempotency_key' => $idempotencyKey,
+                    'lines' => array_map(fn ($l) => [
+                        'account_id' => $l['account_id'],
+                        'transaction_currency' => $l['transaction_currency'],
+                        'exchange_rate' => $l['exchange_rate'],
+                        'debit_transaction' => $l['debit_transaction'],
+                        'credit_transaction' => $l['credit_transaction'],
+                        'description' => $l['description'],
+                    ], $groupLines),
+                ]);
+
+                $results[] = [
+                    'group_ref' => $ref,
+                    'journal_number' => $entry->journal_number ?? null,
+                    'lines_count' => count($groupLines),
+                ];
+            }
+
+            return $results;
+        });
+
+        return response()->json([
+            'message' => 'Successfully imported and posted ' . count($postedJournals) . ' double-entry journal(s) for ' . $validated['financial_year_name'] . '.',
+            'data' => [
+                'financial_year' => $validated['financial_year_name'],
+                'imported_count' => count($postedJournals),
+                'journals' => $postedJournals,
+            ],
+        ], 201);
     }
 
     public function reverseJournal(Request $request, int $organisation, int $journal, TenantContextManager $ctxMgr, JournalReversalService $reversing): JsonResponse

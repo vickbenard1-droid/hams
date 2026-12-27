@@ -87,6 +87,7 @@ Route::prefix('v1')->group(function (): void {
 
             Route::post('/financial-years', [JournalAndReportController::class, 'createFinancialYear']);
             Route::post('/journals', [JournalAndReportController::class, 'postJournal']);
+            Route::post('/journals/bulk-import', [JournalAndReportController::class, 'bulkImportJournals']);
             Route::post('/journals/{journal}/reverse', [JournalAndReportController::class, 'reverseJournal']);
             Route::get('/ledger/{account}', [JournalAndReportController::class, 'ledger']);
             Route::get('/reports/trial-balance', [JournalAndReportController::class, 'trialBalance']);

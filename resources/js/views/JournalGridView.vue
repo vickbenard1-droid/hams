@@ -30,6 +30,101 @@ const submitting = ref(false);
 const message = ref('');
 const error = ref('');
 
+// Bulk Excel / CSV Import state
+const importYear = ref('2026');
+const importStart = ref('2026-01-01');
+const importEnd = ref('2026-12-31');
+const importing = ref(false);
+const parsedRows = ref<any[]>([]);
+const importFileName = ref('');
+
+function updateImportYear(yr: string) {
+  importYear.value = yr;
+  if (/^\d{4}$/.test(yr)) {
+    importStart.value = `${yr}-01-01`;
+    importEnd.value = `${yr}-12-31`;
+  }
+}
+
+function downloadSampleCsv() {
+  const csv = [
+    'group_ref,transaction_date,description,account_code,debit,credit,currency_code,exchange_rate',
+    `JRN-001,${importStart.value},Opening Capital Injection,1010,500000.00,0,NGN,1`,
+    `JRN-001,${importStart.value},Opening Capital Injection,3000,0,500000.00,NGN,1`,
+    `JRN-002,${importStart.value},Office Rent Expense,5100,120000.00,0,NGN,1`,
+    `JRN-002,${importStart.value},Office Rent Expense,1010,0,120000.00,NGN,1`,
+  ].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `hams-journal-import-template-FY${importYear.value}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function handleCsvUpload(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  importFileName.value = file.name;
+  error.value = '';
+  const reader = new FileReader();
+  reader.onload = () => {
+    const text = String(reader.result || '').replace(/^\uFEFF/, '');
+    const rawLines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
+    if (rawLines.length < 3) {
+      error.value = 'CSV must contain a header row and at least 2 journal line rows.';
+      return;
+    }
+    const headers = rawLines[0].split(',').map((h) => h.trim().toLowerCase());
+    const rows: any[] = [];
+    for (let i = 1; i < rawLines.length; i++) {
+      const cols = rawLines[i].split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+      const obj: any = {};
+      headers.forEach((h, idx) => (obj[h] = cols[idx] ?? ''));
+      rows.push({
+        group_ref: obj.group_ref || `ROW-${i}`,
+        transaction_date: obj.transaction_date || importStart.value,
+        description: obj.description || 'Excel Bulk Import',
+        account_code: obj.account_code || '',
+        debit: parseFloat(obj.debit || '0') || 0,
+        credit: parseFloat(obj.credit || '0') || 0,
+        currency_code: (obj.currency_code || 'NGN').toUpperCase(),
+        exchange_rate: parseFloat(obj.exchange_rate || '1') || 1,
+      });
+    }
+    parsedRows.value = rows;
+  };
+  reader.readAsText(file);
+}
+
+async function runBulkImport() {
+  if (parsedRows.value.length < 2) {
+    error.value = 'Upload a valid CSV file with at least 2 balanced rows first.';
+    return;
+  }
+  importing.value = true;
+  error.value = '';
+  message.value = '';
+  try {
+    const res = await hamsApi(`/organisations/${props.orgId}/accounting/journals/bulk-import`, 'POST', {
+      financial_year_name: `FY ${importYear.value}`,
+      financial_year_start: importStart.value,
+      financial_year_end: importEnd.value,
+      rows: parsedRows.value,
+    });
+    message.value = res.message;
+    parsedRows.value = [];
+    importFileName.value = '';
+    emit('posted');
+  } catch (e: any) {
+    error.value = e.message;
+  } finally {
+    importing.value = false;
+  }
+}
+
 const totalDebit = computed(() =>
   lines.value.reduce((sum, l) => sum + (parseFloat(l.debit_transaction || '0') * parseFloat(l.exchange_rate || '1')), 0)
 );
@@ -88,7 +183,53 @@ async function submitJournal() {
 </script>
 
 <template>
-  <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-5">
+  <div class="space-y-6">
+    <!-- Bulk Import from Excel / CSV Card -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">Bulk Import Double-Entry Journals (Excel / CSV)</h2>
+          <p class="text-xs text-slate-500">Migrating from Excel? Choose the Accounting Year, download the CSV template, and upload your balanced entries.</p>
+        </div>
+        <button @click="downloadSampleCsv" type="button" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-medium cursor-pointer">
+          Download Excel/CSV Template
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Accounting Year</label>
+          <select :value="importYear" @change="updateImportYear(($event.target as HTMLSelectElement).value)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs">
+            <option value="2023">FY 2023</option>
+            <option value="2024">FY 2024</option>
+            <option value="2025">FY 2025</option>
+            <option value="2026">FY 2026</option>
+            <option value="2027">FY 2027</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Year Start Date</label>
+          <input v-model="importStart" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Year End Date</label>
+          <input v-model="importEnd" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Upload CSV File (Save Excel as .CSV)</label>
+          <input type="file" accept=".csv,text/csv" @change="handleCsvUpload" class="w-full text-xs text-slate-600" />
+        </div>
+      </div>
+
+      <div v-if="parsedRows.length > 0" class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs">
+        <span class="text-emerald-800 font-medium">Ready to import <strong>{{ parsedRows.length }}</strong> journal lines from <code>{{ importFileName }}</code> into <strong>FY {{ importYear }}</strong>.</span>
+        <button @click="runBulkImport" :disabled="importing" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer">
+          {{ importing ? 'Importing & Posting...' : 'Import & Post Journals' }}
+        </button>
+      </div>
+    </section>
+
+    <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-5">
     <div class="flex items-center justify-between border-b border-slate-200 pb-4">
       <div>
         <h2 class="text-base font-semibold text-slate-900">Double-Entry Journal Entry Grid</h2>
@@ -176,6 +317,7 @@ async function submitJournal() {
       >
         {{ submitting ? 'Posting...' : 'Post Immutable Journal' }}
       </button>
+    </div>
     </div>
   </div>
 </template>
