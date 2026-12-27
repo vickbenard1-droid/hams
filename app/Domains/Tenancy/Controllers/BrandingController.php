@@ -44,7 +44,7 @@ final class BrandingController extends Controller
         $validated = $request->validate([
             'app_name' => ['required', 'string', 'max:100'],
             'tagline' => ['nullable', 'string', 'max:160'],
-            'logo_url' => ['nullable', 'string', 'max:500'],
+            'logo_url' => ['nullable', 'string', 'max:500000'],
             'primary_color' => ['nullable', 'string', 'max:20'],
             'invoice_footer' => ['nullable', 'string', 'max:300'],
         ]);

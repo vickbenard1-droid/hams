@@ -341,6 +341,22 @@ async function saveBranding() {
   }
 }
 
+function handleLogoUpload(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  if (file.size > 350 * 1024) {
+    err.value = 'Logo image must be under 350 KB (PNG, JPG, WEBP, or SVG).';
+    return;
+  }
+  err.value = '';
+  const reader = new FileReader();
+  reader.onload = () => {
+    brandForm.value.logo_url = String(reader.result || '');
+  };
+  reader.readAsDataURL(file);
+}
+
 async function loadSmtpSettings() {
   try {
     const res = await hamsApi('/admin/smtp-settings');
@@ -771,8 +787,15 @@ async function saveOauthSettings() {
           <input v-model="brandForm.tagline" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
         </div>
         <div>
-          <label class="block text-[11px] text-slate-600 mb-1">Logo Image URL (optional)</label>
-          <input v-model="brandForm.logo_url" placeholder="https://..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+          <label class="block text-[11px] text-slate-600 mb-1">Upload Logo from Computer (PNG/JPG/SVG, max 350 KB)</label>
+          <div class="flex items-center gap-2">
+            <input type="file" accept="image/*" @change="handleLogoUpload" class="w-full text-xs text-slate-600" />
+            <button v-if="brandForm.logo_url" type="button" @click="brandForm.logo_url = ''" class="px-2 py-1 text-[10px] rounded border border-slate-300 text-slate-600 hover:bg-slate-100 cursor-pointer">Clear</button>
+          </div>
+          <div v-if="brandForm.logo_url" class="mt-2 flex items-center gap-2">
+            <img :src="brandForm.logo_url" alt="Logo Preview" class="w-10 h-10 rounded-lg object-contain border border-slate-200 bg-white p-1" />
+            <span class="text-[11px] text-emerald-700 font-medium">Logo ready — click Save Branding</span>
+          </div>
         </div>
         <div>
           <label class="block text-[11px] text-slate-600 mb-1">Primary Accent Color</label>
