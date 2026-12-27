@@ -127,6 +127,13 @@ final class BillingController extends Controller
             })
             ->all();
 
+        $allOrgs = DB::table('organisations')
+            ->select('id', 'tenant_id', 'legal_name')
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get()
+            ->all();
+
         return response()->json([
             'data' => [
                 'total_individuals' => $totalIndividuals,
@@ -134,6 +141,86 @@ final class BillingController extends Controller
                 'subscribed_count' => $subscribedCount,
                 'unsubscribed_count' => $unsubscribedCount,
                 'recent_users' => $recentUsers,
+                'organisations' => $allOrgs,
+            ],
+        ]);
+    }
+
+    public function activateManualSubscription(Request $request): JsonResponse
+    {
+        abort_unless($request->user()?->is_super_admin, 403, 'Super Administrator privileges required.');
+
+        $validated = $request->validate([
+            'target_type' => ['required', 'string', 'in:user,organisation'],
+            'target_id' => ['required', 'integer'],
+            'plan_id' => ['required', 'integer'],
+            'payment_method' => ['required', 'string', 'in:cash,bank_transfer'],
+            'reference' => ['nullable', 'string', 'max:120'],
+            'duration_days' => ['nullable', 'integer', 'min:1', 'max:1825'],
+        ]);
+
+        if ($validated['target_type'] === 'user') {
+            $user = DB::table('users')->where('id', $validated['target_id'])->first();
+            if (!$user || !$user->primary_tenant_id) {
+                return response()->json(['message' => 'Selected user or tenant not found.'], 404);
+            }
+            $tenantId = (int) $user->primary_tenant_id;
+            $targetLabel = "{$user->name} ({$user->email})";
+        } else {
+            $org = DB::table('organisations')->where('id', $validated['target_id'])->first();
+            if (!$org) {
+                return response()->json(['message' => 'Selected organisation not found.'], 404);
+            }
+            $tenantId = (int) $org->tenant_id;
+            $targetLabel = $org->legal_name;
+        }
+
+        $plan = DB::table('subscription_plans')->where('id', $validated['plan_id'])->first();
+        if (!$plan) {
+            return response()->json(['message' => 'Selected subscription plan not found.'], 404);
+        }
+
+        $days = $validated['duration_days'] ?? ($plan->billing_cycle === 'annual' ? 365 : 30);
+        $now = now();
+        $endsAt = now()->addDays((int) $days);
+
+        $existingSub = DB::table('subscriptions')->where('tenant_id', $tenantId)->first();
+        if ($existingSub) {
+            DB::table('subscriptions')->where('id', $existingSub->id)->update([
+                'plan_id' => $plan->id,
+                'status' => 'active',
+                'current_period_start' => $now,
+                'current_period_end' => $endsAt,
+                'updated_at' => $now,
+            ]);
+            $subId = (int) $existingSub->id;
+        } else {
+            $subId = DB::table('subscriptions')->insertGetId([
+                'tenant_id' => $tenantId,
+                'plan_id' => $plan->id,
+                'status' => 'active',
+                'current_period_start' => $now,
+                'current_period_end' => $endsAt,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        $ref = trim((string) ($validated['reference'] ?? ''));
+        if ($ref === '') {
+            $ref = 'MANUAL-' . strtoupper($validated['payment_method']) . '-' . $now->format('YmdHis');
+        }
+
+        return response()->json([
+            'message' => "Subscription activated for {$targetLabel} via " . strtoupper(str_replace('_', ' ', $validated['payment_method'])) . " (Ref: {$ref}). Access granted until {$endsAt->toDateString()}.",
+            'data' => [
+                'subscription_id' => $subId,
+                'tenant_id' => $tenantId,
+                'plan_name' => $plan->name,
+                'payment_method' => $validated['payment_method'],
+                'reference' => $ref,
+                'status' => 'active',
+                'valid_until' => $endsAt->toDateString(),
             ],
         ]);
     }

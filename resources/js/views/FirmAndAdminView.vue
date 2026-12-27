@@ -54,7 +54,16 @@ const platformStats = ref({
   subscribed_count: 0,
   unsubscribed_count: 0,
   recent_users: [] as any[],
+  organisations: [] as any[],
 });
+const manualSub = ref({
+  target_type: 'user' as 'user' | 'organisation',
+  target_id: '' as number | '',
+  plan_id: '' as number | '',
+  payment_method: 'bank_transfer' as 'cash' | 'bank_transfer',
+  reference: '',
+});
+const activatingSub = ref(false);
 
 onMounted(() => {
   if (props.mode === 'superadmin') {
@@ -96,6 +105,32 @@ async function savePlan(p: any) {
     err.value = e.message;
   } finally {
     savingPlanId.value = null;
+  }
+}
+
+async function activateManualSub() {
+  if (!manualSub.value.target_id || !manualSub.value.plan_id) {
+    err.value = 'Select a user/organisation and a subscription plan first.';
+    return;
+  }
+  activatingSub.value = true;
+  err.value = '';
+  msg.value = '';
+  try {
+    const res = await hamsApi('/admin/subscriptions/manual-activate', 'POST', {
+      target_type: manualSub.value.target_type,
+      target_id: Number(manualSub.value.target_id),
+      plan_id: Number(manualSub.value.plan_id),
+      payment_method: manualSub.value.payment_method,
+      reference: manualSub.value.reference || null,
+    });
+    msg.value = res.message;
+    manualSub.value.reference = '';
+    await loadPlatformStats();
+  } catch (e: any) {
+    err.value = e.message;
+  } finally {
+    activatingSub.value = false;
   }
 }
 
@@ -504,6 +539,51 @@ async function saveBranding() {
             class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer"
           >
             {{ savingPlanId === p.id ? 'Saving...' : 'Save Plan Price' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Manual Offline Subscription Activation (Cash / Bank Transfer) -->
+      <div class="mt-4 pt-5 border-t border-slate-200 space-y-4">
+        <div>
+          <h4 class="text-sm font-semibold text-slate-900">Manual Subscription Activation (Cash / Bank Transfer)</h4>
+          <p class="text-xs text-slate-500">Mark an individual user or organisation as paid via Cash or Bank Transfer to grant immediate full workspace access.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <select v-model="manualSub.target_type" @change="manualSub.target_id = ''" class="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs">
+            <option value="user">Individual User</option>
+            <option value="organisation">Organisation</option>
+          </select>
+
+          <select v-model="manualSub.target_id" class="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs">
+            <option value="">Select {{ manualSub.target_type === 'user' ? 'User' : 'Organisation' }}...</option>
+            <template v-if="manualSub.target_type === 'user'">
+              <option v-for="u in platformStats.recent_users" :key="u.id" :value="u.id">{{ u.name }} ({{ u.email }})</option>
+            </template>
+            <template v-else>
+              <option v-for="o in platformStats.organisations" :key="o.id" :value="o.id">{{ o.legal_name }}</option>
+            </template>
+          </select>
+
+          <select v-model="manualSub.plan_id" class="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs">
+            <option value="">Select Plan...</option>
+            <option v-for="p in plans" :key="p.id" :value="p.id">{{ p.name }} ({{ p.currency_code }} {{ p.price }})</option>
+          </select>
+
+          <select v-model="manualSub.payment_method" class="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs">
+            <option value="bank_transfer">Bank Transfer</option>
+            <option value="cash">Cash Payment</option>
+          </select>
+
+          <input v-model="manualSub.reference" placeholder="Receipt / Transfer Ref (optional)" class="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs" />
+        </div>
+        <div class="flex justify-end">
+          <button
+            @click="activateManualSub"
+            :disabled="activatingSub"
+            class="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold cursor-pointer"
+          >
+            {{ activatingSub ? 'Activating...' : 'Mark Paid & Grant Access' }}
           </button>
         </div>
       </div>
