@@ -331,6 +331,32 @@ final class BillingController extends Controller
         return response()->json(['message' => 'SMTP mail settings saved securely (password AES-256 encrypted).']);
     }
 
+    public function setDeploymentMode(Request $request): JsonResponse
+    {
+        abort_unless($request->user()?->is_super_admin, 403, 'Super Administrator privileges required.');
+
+        $validated = $request->validate([
+            'mode' => ['required', 'string', 'in:saas,standalone'],
+        ]);
+
+        DB::table('system_settings')->updateOrInsert(
+            ['setting_key' => 'platform.deployment_mode'],
+            [
+                'setting_value' => $validated['mode'],
+                'is_encrypted' => false,
+                'updated_at' => now(),
+                'created_at' => now(),
+            ]
+        );
+
+        config(['hams.deployment_mode' => $validated['mode']]);
+
+        return response()->json([
+            'message' => 'Platform Operating Mode switched to ' . strtoupper($validated['mode']) . ' immediately.',
+            'data' => ['mode' => $validated['mode']],
+        ]);
+    }
+
     public function updatePlan(Request $request, int $plan): JsonResponse
     {
         abort_unless($request->user()?->is_super_admin, 403, 'Super Administrator privileges required.');

@@ -44,6 +44,7 @@ Route::prefix('v1')->group(function (): void {
 
     Route::middleware(['auth:sanctum'])->prefix('admin')->group(function (): void {
         Route::get('/platform-stats', [BillingController::class, 'getPlatformStats']);
+        Route::post('/deployment-mode', [BillingController::class, 'setDeploymentMode']);
         Route::patch('/plans/{plan}', [BillingController::class, 'updatePlan']);
         Route::post('/subscriptions/manual-activate', [BillingController::class, 'activateManualSubscription']);
         Route::get('/payment-settings', [BillingController::class, 'getPaymentSettings']);

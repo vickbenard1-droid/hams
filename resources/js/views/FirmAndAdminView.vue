@@ -39,6 +39,8 @@ const aiStatus = ref({
 });
 const msg = ref('');
 const err = ref('');
+const currentMode = ref(props.deploymentMode || 'standalone');
+const switchingMode = ref(false);
 const saving = ref(false);
 const savingAi = ref(false);
 const savingBrand = ref(false);
@@ -418,6 +420,22 @@ async function saveOauthSettings() {
     savingOauth.value = false;
   }
 }
+
+async function toggleDeploymentMode() {
+  const nextMode = currentMode.value === 'saas' ? 'standalone' : 'saas';
+  switchingMode.value = true;
+  err.value = '';
+  msg.value = '';
+  try {
+    const res = await hamsApi('/admin/deployment-mode', 'POST', { mode: nextMode });
+    currentMode.value = nextMode;
+    msg.value = res.message;
+  } catch (e: any) {
+    err.value = e.message;
+  } finally {
+    switchingMode.value = false;
+  }
+}
 </script>
 
 <template>
@@ -517,11 +535,20 @@ async function saveOauthSettings() {
     <div class="bg-slate-900 text-white rounded-xl p-6 flex flex-wrap items-center justify-between gap-4">
       <div>
         <h2 class="text-base font-semibold">HAMS Super Administrator Console</h2>
-        <p class="text-xs text-slate-400">Signed in as {{ userEmail }} • Operating Mode: {{ deploymentMode.toUpperCase() }}</p>
+        <p class="text-xs text-slate-400">Signed in as {{ userEmail }} • Operating Mode: <strong class="text-emerald-400">{{ currentMode.toUpperCase() }}</strong></p>
       </div>
-      <span class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-medium">
-        DB Prefix Isolation: hams_
-      </span>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button
+          @click="toggleDeploymentMode"
+          :disabled="switchingMode"
+          class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer transition"
+        >
+          {{ switchingMode ? 'Switching...' : currentMode === 'saas' ? 'Switch to STANDALONE Mode' : 'Switch to SAAS Mode' }}
+        </button>
+        <span class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-medium">
+          DB Prefix Isolation: hams_
+        </span>
+      </div>
     </div>
 
     <div v-if="err" class="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">{{ err }}</div>
