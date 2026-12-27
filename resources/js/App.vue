@@ -342,7 +342,7 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
                 <div class="font-semibold">3. First Posting</div>
                 <div class="text-[11px] mt-0.5">{{ Number(balanceSheet?.total_assets || 0) !== 0 ? 'Ledger active' : 'Post journal or invoice →' }}</div>
               </button>
-              <button @click="activeNav = user?.is_super_admin ? 'superadmin' : 'ai'" class="p-3 rounded-lg border text-left cursor-pointer bg-slate-50 border-slate-200 hover:bg-slate-100">
+              <button @click="activeNav = user?.is_super_admin ? 'admin-gateways' : 'ai'" class="p-3 rounded-lg border text-left cursor-pointer bg-slate-50 border-slate-200 hover:bg-slate-100">
                 <div class="font-semibold">4. Gateways &amp; AI</div>
                 <div class="text-[11px] mt-0.5">Configure Paystack/Stripe/AI →</div>
               </button>
@@ -498,8 +498,14 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
           </div>
         </section>
 
-        <!-- 12. Accounting Firm Portal & Super Admin Console (UI Phases 5-6) -->
-        <FirmAndAdminView v-else-if="activeNav === 'firm' || activeNav === 'superadmin'" :mode="activeNav" :user-email="user?.email || ''" :deployment-mode="meta.deploymentMode" />
+        <!-- 12. Accounting Firm Portal & Super Admin Console Sub-Sections -->
+        <FirmAndAdminView
+          v-else-if="activeNav === 'firm' || activeNav.startsWith('admin-')"
+          :mode="activeNav === 'firm' ? 'firm' : 'superadmin'"
+          :section="activeNav.startsWith('admin-') ? activeNav : 'admin-overview'"
+          :user-email="user?.email || ''"
+          :deployment-mode="meta.deploymentMode"
+        />
       </main>
     </div>
   </div>

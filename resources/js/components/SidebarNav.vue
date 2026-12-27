@@ -14,7 +14,12 @@ export type NavKey =
   | 'ai'
   | 'subscription'
   | 'firm'
-  | 'superadmin';
+  | 'admin-overview'
+  | 'admin-gateways'
+  | 'admin-ai'
+  | 'admin-smtp'
+  | 'admin-branding'
+  | 'admin-plans';
 
 defineProps<{
   active: NavKey;
@@ -27,7 +32,7 @@ const emit = defineEmits<{
   (e: 'close'): void;
 }>();
 
-const groups: { title: string; items: { key: NavKey; label: string; phase?: string }[] }[] = [
+const groups: { title: string; superAdminOnly?: boolean; items: { key: NavKey; label: string; phase?: string }[] }[] = [
   {
     title: 'Core Accounting',
     items: [
@@ -55,7 +60,18 @@ const groups: { title: string; items: { key: NavKey; label: string; phase?: stri
       { key: 'ai', label: 'AI Advisor & OCR', phase: 'BYOK' },
       { key: 'subscription', label: 'Subscription & Billing' },
       { key: 'firm', label: 'Accounting Firm Portal', phase: 'P6' },
-      { key: 'superadmin', label: 'Super Admin Console', phase: 'P6' },
+    ],
+  },
+  {
+    title: 'Super Admin Console',
+    superAdminOnly: true,
+    items: [
+      { key: 'admin-overview', label: 'Platform Overview & Users' },
+      { key: 'admin-gateways', label: 'Payment Gateways' },
+      { key: 'admin-ai', label: 'AI Provider Keys' },
+      { key: 'admin-smtp', label: 'Email / SMTP Mailer' },
+      { key: 'admin-branding', label: 'White-Label Branding' },
+      { key: 'admin-plans', label: 'SaaS Plans & Activation' },
     ],
   },
 ];
@@ -85,7 +101,7 @@ const groups: { title: string; items: { key: NavKey; label: string; phase?: stri
     </div>
 
     <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-      <div v-for="g in groups" :key="g.title">
+      <div v-for="g in groups" :key="g.title" v-show="!g.superAdminOnly || isSuperAdmin">
         <div class="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
           {{ g.title }}
         </div>
@@ -93,7 +109,6 @@ const groups: { title: string; items: { key: NavKey; label: string; phase?: stri
           <button
             v-for="item in g.items"
             :key="item.key"
-            v-show="item.key !== 'superadmin' || isSuperAdmin"
             @click="emit('select', item.key); emit('close')"
             :class="
               active === item.key

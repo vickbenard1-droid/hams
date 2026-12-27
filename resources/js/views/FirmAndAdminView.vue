@@ -4,6 +4,7 @@ import { hamsApi } from '../services/api';
 
 const props = defineProps<{
   mode: 'firm' | 'superadmin';
+  section?: string;
   userEmail: string;
   deploymentMode: string;
 }>();
@@ -321,7 +322,7 @@ async function saveSmtpSettings() {
     <div v-if="msg" class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">{{ msg }}</div>
 
     <!-- Platform Registrations & Subscription Analytics -->
-    <div class="space-y-4">
+    <div v-if="!section || section === 'admin-overview'" class="space-y-4">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-white rounded-xl border border-slate-200 p-5">
           <p class="text-[11px] font-semibold uppercase text-slate-500">Registered Individuals</p>
@@ -383,7 +384,7 @@ async function saveSmtpSettings() {
     </div>
 
     <!-- Payment Gateway Keys Configuration (Paystack & Stripe) -->
-    <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+    <div v-if="!section || section === 'admin-gateways'" class="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <div>
           <h3 class="text-sm font-semibold text-slate-900">Payment Gateway Credentials (Paystack & Stripe)</h3>
@@ -439,7 +440,7 @@ async function saveSmtpSettings() {
     </div>
 
     <!-- Platform AI Provider Credentials (OpenAI & Google Gemini) -->
-    <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+    <div v-if="!section || section === 'admin-ai'" class="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <div>
           <h3 class="text-sm font-semibold text-slate-900">AI Provider Credentials (OpenAI & Google Gemini)</h3>
@@ -508,7 +509,7 @@ async function saveSmtpSettings() {
     </div>
 
     <!-- Email / SMTP Mailer Settings -->
-    <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+    <div v-if="!section || section === 'admin-smtp'" class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div>
           <h3 class="text-sm font-semibold text-slate-900">Email / SMTP Mailer Settings</h3>
@@ -560,7 +561,7 @@ async function saveSmtpSettings() {
     </div>
 
     <!-- Platform White-Label Branding -->
-    <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+    <div v-if="!section || section === 'admin-branding'" class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <div>
           <h3 class="text-sm font-semibold text-slate-900">Custom Platform Branding &amp; White-Label</h3>
@@ -595,7 +596,7 @@ async function saveSmtpSettings() {
     </div>
 
     <!-- Commercial SaaS Plans (Editable) -->
-    <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+    <div v-if="!section || section === 'admin-plans'" class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <div>
           <h3 class="text-sm font-semibold text-slate-900">Commercial SaaS Subscription Tiers (Live Editable)</h3>
