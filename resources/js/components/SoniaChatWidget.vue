@@ -15,6 +15,7 @@ const messages = ref<{ role: 'sonia' | 'user'; text: string }[]>([
 ]);
 
 const quickPrompts = [
+  'How does the Accounting Firm Portal work?',
   'How do I create an invoice?',
   'How do I subscribe?',
   'Where do I export PDF reports?',
