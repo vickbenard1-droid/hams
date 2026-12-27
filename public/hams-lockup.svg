@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 128" fill="none">
+  <defs>
+    <linearGradient id="navyBg2" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="emeraldGrow2" x1="36" y1="96" x2="96" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="goldAccent2" x1="28" y1="30" x2="100" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5D061"/>
+      <stop offset="100%" stop-color="#C89B2B"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#navyBg2)" stroke="url(#goldAccent2)" stroke-width="2.5"/>
+  <rect x="30" y="30" width="15" height="68" rx="4" fill="#F8FAFC"/>
+  <rect x="33" y="42" width="9" height="3.5" rx="1.5" fill="#0F172A" opacity="0.35"/>
+  <rect x="33" y="52" width="9" height="3.5" rx="1.5" fill="#0F172A" opacity="0.35"/>
+  <rect x="33" y="62" width="9" height="3.5" rx="1.5" fill="#0F172A" opacity="0.35"/>
+  <path d="M45 69 L83 51 L83 94 C83 96.2 84.8 98 87 98 L94 98 C96.2 98 98 96.2 98 94 L98 34 C98 31.8 96.2 30 94 30 L87 30 C84.8 30 83 31.8 83 34 L83 37 L45 55 Z" fill="url(#emeraldGrow2)"/>
+  <path d="M77 35 L90.5 22 L104 35" stroke="url(#goldAccent2)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="148" y="66" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="44" font-weight="800" letter-spacing="3" fill="#0F172A">HAMS</text>
+  <text x="150" y="92" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600" letter-spacing="0.6" fill="#475569">HYBRID ACCOUNTING MANAGEMENT SYSTEM</text>
+</svg>

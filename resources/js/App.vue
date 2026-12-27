@@ -276,10 +276,7 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
   <div v-if="!token" class="min-h-screen bg-slate-950 flex items-center justify-center p-6">
     <div class="w-full max-w-md bg-white rounded-2xl shadow-xl p-8 space-y-6">
       <div class="flex items-center gap-3">
-        <img v-if="branding.logo_url" :src="branding.logo_url" alt="Logo" class="w-10 h-10 rounded-xl object-contain" />
-        <div v-else :style="{ backgroundColor: branding.primary_color }" class="w-10 h-10 rounded-xl text-white flex items-center justify-center font-bold text-xl">
-          {{ branding.app_name.slice(0, 1).toUpperCase() }}
-        </div>
+        <img :src="branding.logo_url || '/hams-logo.svg'" alt="HAMS Logo" class="w-11 h-11 rounded-xl object-contain" />
         <div>
           <h1 class="text-lg font-bold text-slate-900">{{ branding.app_name }}</h1>
           <p class="text-xs text-slate-500">{{ branding.tagline }}</p>

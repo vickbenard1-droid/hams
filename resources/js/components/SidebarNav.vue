@@ -91,7 +91,7 @@ const groups: { title: string; superAdminOnly?: boolean; items: { key: NavKey; l
   >
     <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold">H</div>
+        <img src="/hams-logo.svg" alt="HAMS" class="w-8 h-8 rounded-lg object-contain shrink-0" />
         <div>
           <div class="text-sm font-semibold text-white tracking-tight">HAMS Enterprise</div>
           <div class="text-[11px] text-slate-400">Double-Entry Platform</div>

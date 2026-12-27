@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="navyBg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="emeraldGrow" x1="36" y1="96" x2="96" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="goldAccent" x1="28" y1="30" x2="100" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5D061"/>
+      <stop offset="100%" stop-color="#C89B2B"/>
+    </linearGradient>
+  </defs>
+  <!-- Deep Navy Enterprise Squircle -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#navyBg)" stroke="url(#goldAccent)" stroke-width="2.5"/>
+  <!-- Left Ledger Pillar of H (3 crisp ledger bars) -->
+  <rect x="30" y="30" width="15" height="68" rx="4" fill="#F8FAFC"/>
+  <rect x="33" y="42" width="9" height="3.5" rx="1.5" fill="#0F172A" opacity="0.35"/>
+  <rect x="33" y="52" width="9" height="3.5" rx="1.5" fill="#0F172A" opacity="0.35"/>
+  <rect x="33" y="62" width="9" height="3.5" rx="1.5" fill="#0F172A" opacity="0.35"/>
+  <!-- Ascending Growth Crossbar + Right Pillar of H -->
+  <path d="M45 69 L83 51 L83 94 C83 96.2 84.8 98 87 98 L94 98 C96.2 98 98 96.2 98 94 L98 34 C98 31.8 96.2 30 94 30 L87 30 C84.8 30 83 31.8 83 34 L83 37 L45 55 Z" fill="url(#emeraldGrow)"/>
+  <!-- Subtle Gold Upward Peak Accent -->
+  <path d="M77 35 L90.5 22 L104 35" stroke="url(#goldAccent)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
