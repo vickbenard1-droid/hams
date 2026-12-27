@@ -4,6 +4,7 @@ export type NavKey =
   | 'coa'
   | 'journals'
   | 'ledger'
+  | 'periods'
   | 'reports'
   | 'invoices'
   | 'bills'
@@ -40,6 +41,7 @@ const groups: { title: string; superAdminOnly?: boolean; items: { key: NavKey; l
       { key: 'coa', label: 'Chart of Accounts' },
       { key: 'journals', label: 'Journal Entry Grid' },
       { key: 'ledger', label: 'General Ledger' },
+      { key: 'periods', label: 'Periods, Reversals & FX' },
       { key: 'reports', label: 'Financial Reports' },
     ],
   },

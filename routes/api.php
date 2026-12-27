@@ -85,7 +85,10 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/exchange-rates', [AccountingConfigController::class, 'listExchangeRates']);
             Route::post('/exchange-rates', [AccountingConfigController::class, 'storeExchangeRate']);
 
+            Route::get('/financial-years', [JournalAndReportController::class, 'listFinancialYears']);
             Route::post('/financial-years', [JournalAndReportController::class, 'createFinancialYear']);
+            Route::patch('/periods/{period}/status', [JournalAndReportController::class, 'updatePeriodStatus']);
+            Route::get('/journals', [JournalAndReportController::class, 'listJournals']);
             Route::post('/journals', [JournalAndReportController::class, 'postJournal']);
             Route::post('/journals/bulk-import', [JournalAndReportController::class, 'bulkImportJournals']);
             Route::post('/journals/{journal}/reverse', [JournalAndReportController::class, 'reverseJournal']);

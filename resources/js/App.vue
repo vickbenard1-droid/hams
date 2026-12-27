@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue';
 import SidebarNav, { type NavKey } from './components/SidebarNav.vue';
 import JournalGridView from './views/JournalGridView.vue';
 import GeneralLedgerView from './views/GeneralLedgerView.vue';
+import CoreAccountingControlsView from './views/CoreAccountingControlsView.vue';
 import ReceivablesView from './views/ReceivablesView.vue';
 import PayablesView from './views/PayablesView.vue';
 import BankingView from './views/BankingView.vue';
@@ -498,6 +499,9 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
 
         <!-- 4. General Ledger -->
         <GeneralLedgerView v-else-if="activeNav === 'ledger' && selectedOrgId" :org-id="selectedOrgId" :accounts="accounts" />
+
+        <!-- 4b. Periods, Reversals & Multi-Currency Controls (Expansion Phase 1) -->
+        <CoreAccountingControlsView v-else-if="activeNav === 'periods' && selectedOrgId" :org-id="selectedOrgId" @updated="refreshOrgData" />
 
         <!-- 5. Financial Reports -->
         <section v-else-if="activeNav === 'reports'" class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">

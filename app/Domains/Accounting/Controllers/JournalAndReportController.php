@@ -19,6 +19,65 @@ use Illuminate\Support\Facades\DB;
 
 final class JournalAndReportController extends Controller
 {
+    public function listFinancialYears(int $organisation): JsonResponse
+    {
+        $years = DB::table('financial_years')
+            ->where('organisation_id', $organisation)
+            ->orderByDesc('start_date')
+            ->get();
+
+        $periodsByYear = DB::table('accounting_periods')
+            ->where('organisation_id', $organisation)
+            ->orderBy('period_number')
+            ->get()
+            ->groupBy('financial_year_id');
+
+        $data = $years->map(function ($fy) use ($periodsByYear) {
+            $fy->periods = ($periodsByYear->get($fy->id) ?? collect())->values()->all();
+            return $fy;
+        })->all();
+
+        return response()->json(['data' => $data]);
+    }
+
+    public function updatePeriodStatus(Request $request, int $organisation, int $period): JsonResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'string', 'in:open,soft_closed,hard_locked'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $row = DB::table('accounting_periods')
+            ->where('organisation_id', $organisation)
+            ->where('id', $period)
+            ->first();
+
+        if (!$row) {
+            return response()->json(['message' => 'Accounting period not found.'], 404);
+        }
+
+        DB::table('accounting_periods')->where('id', $period)->update([
+            'status' => $validated['status'],
+            'updated_at' => now(),
+        ]);
+
+        return response()->json([
+            'message' => "Period {$row->name} status updated to " . strtoupper(str_replace('_', ' ', $validated['status'])) . '.',
+            'data' => DB::table('accounting_periods')->find($period),
+        ]);
+    }
+
+    public function listJournals(int $organisation): JsonResponse
+    {
+        $entries = DB::table('journal_entries')
+            ->where('organisation_id', $organisation)
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get();
+
+        return response()->json(['data' => $entries]);
+    }
+
     public function createFinancialYear(Request $request, TenantContextManager $ctxMgr, PeriodManagementService $periods): JsonResponse
     {
         $validated = $request->validate([
