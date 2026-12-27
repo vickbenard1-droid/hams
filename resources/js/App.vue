@@ -409,8 +409,8 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
 
         <!-- 1. Executive Dashboard -->
         <template v-if="activeNav === 'dashboard'">
-          <!-- Guided Onboarding Checklist (Phase D) -->
-          <div v-if="showOnboarding" class="bg-white rounded-xl border border-emerald-200 p-5 space-y-3">
+          <!-- Guided Onboarding Checklist (Super Admin Only) -->
+          <div v-if="showOnboarding && user?.is_super_admin" class="bg-white rounded-xl border border-emerald-200 p-5 space-y-3">
             <div class="flex items-center justify-between">
               <div>
                 <h3 class="text-sm font-semibold text-slate-900">Quick-Start Onboarding Checklist</h3>
