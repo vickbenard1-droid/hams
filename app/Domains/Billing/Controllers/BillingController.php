@@ -102,10 +102,11 @@ final class BillingController extends Controller
         $subscribedCount = count(array_intersect($customerTenantIds, $subscribedTenantIds));
         $unsubscribedCount = max(0, count($customerTenantIds) - $subscribedCount);
 
-        $orgCountsByTenant = DB::table('organisations')
-            ->select('tenant_id', DB::raw('COUNT(*) as cnt'))
-            ->groupBy('tenant_id')
-            ->pluck('cnt', 'tenant_id')
+        $orgCountsByUser = DB::table('organisation_users')
+            ->where('status', 'active')
+            ->select('user_id', DB::raw('COUNT(DISTINCT organisation_id) as cnt'))
+            ->groupBy('user_id')
+            ->pluck('cnt', 'user_id')
             ->all();
 
         $recentUsers = DB::table('users')
@@ -114,14 +115,14 @@ final class BillingController extends Controller
             ->orderByDesc('users.id')
             ->limit(15)
             ->get()
-            ->map(function ($u) use ($subscribedTenantIds, $orgCountsByTenant) {
+            ->map(function ($u) use ($subscribedTenantIds, $orgCountsByUser) {
                 $isSub = $u->is_super_admin || in_array($u->primary_tenant_id, $subscribedTenantIds, true);
                 return [
                     'id' => $u->id,
                     'name' => $u->name,
                     'email' => $u->email,
                     'tenant_name' => $u->tenant_name ?? '—',
-                    'organisations_count' => (int) ($orgCountsByTenant[$u->primary_tenant_id] ?? 0),
+                    'organisations_count' => (int) ($orgCountsByUser[$u->id] ?? 0),
                     'status' => $u->is_super_admin ? 'super_admin' : ($isSub ? 'subscribed' : 'unsubscribed'),
                     'created_at' => $u->created_at,
                 ];
@@ -167,6 +168,33 @@ final class BillingController extends Controller
             }
             $tenantId = (int) $user->primary_tenant_id;
             $targetLabel = "{$user->name} ({$user->email})";
+
+            // If this user shares the default standalone tenant with other users, isolate them into their own tenant
+            $sharedTenantUsers = DB::table('users')
+                ->where('primary_tenant_id', $tenantId)
+                ->where('is_super_admin', false)
+                ->count();
+            if ($sharedTenantUsers > 1) {
+                $slug = strtolower(preg_replace('/[^a-z0-9]+/i', '-', $user->name)) . '-' . $user->id . '-' . random_int(100, 999);
+                $newTenantId = DB::table('tenants')->insertGetId([
+                    'uuid' => (string) \Illuminate\Support\Str::uuid(),
+                    'slug' => $slug,
+                    'name' => $user->name,
+                    'mode' => 'saas',
+                    'status' => 'active',
+                    'db_tier' => 'shared',
+                    'db_connection_key' => 'shared',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                DB::table('users')->where('id', $user->id)->update(['primary_tenant_id' => $newTenantId, 'updated_at' => now()]);
+                $userOrgIds = DB::table('organisation_users')->where('user_id', $user->id)->pluck('organisation_id')->all();
+                if (!empty($userOrgIds)) {
+                    DB::table('organisations')->whereIn('id', $userOrgIds)->update(['tenant_id' => $newTenantId, 'updated_at' => now()]);
+                    DB::table('organisation_users')->where('user_id', $user->id)->update(['tenant_id' => $newTenantId, 'updated_at' => now()]);
+                }
+                $tenantId = $newTenantId;
+            }
         } else {
             $org = DB::table('organisations')->where('id', $validated['target_id'])->first();
             if (!$org) {
