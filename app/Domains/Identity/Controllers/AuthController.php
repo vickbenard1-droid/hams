@@ -116,6 +116,7 @@ final class AuthController extends Controller
             'user' => $user,
             'token' => $token,
             'has_active_subscription' => $this->hasActiveSubscription($user),
+            'subscription_plan_code' => $this->getActivePlanCode($user),
         ]);
     }
 
@@ -127,6 +128,7 @@ final class AuthController extends Controller
         return response()->json([
             'user' => $user,
             'has_active_subscription' => $this->hasActiveSubscription($user),
+            'subscription_plan_code' => $this->getActivePlanCode($user),
             'context' => [
                 'tenant_id' => $ctx->tenantId,
                 'organisation_id' => $ctx->organisationId,
@@ -149,6 +151,21 @@ final class AuthController extends Controller
             ->where('tenant_id', $user->primary_tenant_id)
             ->whereIn('status', ['active', 'trialing'])
             ->exists();
+    }
+
+    private function getActivePlanCode(?User $user): ?string
+    {
+        if ($user === null || $user->is_super_admin) {
+            return null;
+        }
+
+        $code = DB::table('subscriptions as s')
+            ->join('subscription_plans as sp', 'sp.id', '=', 's.plan_id')
+            ->where('s.tenant_id', $user->primary_tenant_id)
+            ->whereIn('s.status', ['active', 'trialing'])
+            ->value('sp.code');
+
+        return $code !== null ? strtolower((string) $code) : null;
     }
 
     public function logout(Request $request): JsonResponse

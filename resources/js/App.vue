@@ -43,6 +43,7 @@ const branding = ref({
 const showOnboarding = ref(true);
 const mobileMenuOpen = ref(false);
 const hasActiveSubscription = ref(true);
+const subscriptionPlanCode = ref<string | null>(null);
 const showSubscribeModal = ref(false);
 const billingPlans = ref<any[]>([]);
 const theme = ref<'light' | 'dark'>((localStorage.getItem('hams_theme') as 'light' | 'dark') || 'light');
@@ -70,6 +71,7 @@ async function bootstrapSession() {
     const me = await hamsApi('/auth/me');
     user.value = me.user;
     hasActiveSubscription.value = me.has_active_subscription !== false;
+    subscriptionPlanCode.value = me.subscription_plan_code || null;
     loadBillingPlans();
     await loadOrganisations();
   } catch {
@@ -111,6 +113,7 @@ async function handleAuth() {
     token.value = data.token;
     user.value = data.user;
     hasActiveSubscription.value = data.has_active_subscription !== false;
+    subscriptionPlanCode.value = data.subscription_plan_code || null;
     if (!hasActiveSubscription.value) loadBillingPlans();
     localStorage.setItem('hams_token', data.token);
     statusMsg.value = `Signed in as ${data.user.email}`;
@@ -457,7 +460,19 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
         <!-- 9. Inventory, Fixed Assets & Payroll (UI Phase 4) -->
         <OperationsHubView v-else-if="activeNav === 'inventory' || activeNav === 'assets' || activeNav === 'payroll'" :mode="activeNav" />
 
-        <!-- 10. AI Advisor & Receipt OCR (Integration Phase 2) -->
+        <!-- 10. AI Advisor & Receipt OCR (Blocked on Starter Plan) -->
+        <section
+          v-else-if="activeNav === 'ai' && !user?.is_super_admin && subscriptionPlanCode && subscriptionPlanCode.startsWith('starter')"
+          class="bg-white rounded-xl border border-amber-200 p-8 text-center space-y-4"
+        >
+          <h2 class="text-base font-bold text-slate-900">AI Advisor &amp; Receipt OCR Requires Professional or Enterprise</h2>
+          <p class="text-xs text-slate-600 max-w-md mx-auto">
+            Your organisation is currently on the <strong>Starter</strong> plan. Upgrade to <strong>Professional</strong> or <strong>Enterprise</strong> to unlock the OpenAI, Google Gemini &amp; DeepSeek AI Financial Advisor and Receipt OCR.
+          </p>
+          <button @click="activeNav = 'subscription'" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer">
+            Upgrade Subscription Plan
+          </button>
+        </section>
         <AiAssistantView v-else-if="activeNav === 'ai' && selectedOrgId" :org-id="selectedOrgId" />
 
         <!-- 11. User Subscription & Billing Screen -->

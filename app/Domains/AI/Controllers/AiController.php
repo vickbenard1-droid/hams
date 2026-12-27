@@ -15,8 +15,12 @@ final class AiController
         private readonly AiAdvisoryService $aiService,
     ) {}
 
-    public function getConfig(int $organisation): JsonResponse
+    public function getConfig(Request $request, int $organisation): JsonResponse
     {
+        if ($denied = $this->denyIfStarterPlan($request)) {
+            return $denied;
+        }
+
         return response()->json([
             'data' => $this->aiService->getConfigurations($organisation),
         ]);
@@ -24,6 +28,10 @@ final class AiController
 
     public function saveConfig(Request $request, int $organisation): JsonResponse
     {
+        if ($denied = $this->denyIfStarterPlan($request)) {
+            return $denied;
+        }
+
         $validated = $request->validate([
             'provider' => ['required', 'string', 'in:openai,gemini,deepseek'],
             'model_name' => ['required', 'string', 'max:80'],
@@ -50,6 +58,10 @@ final class AiController
 
     public function chat(Request $request, int $organisation): JsonResponse
     {
+        if ($denied = $this->denyIfStarterPlan($request)) {
+            return $denied;
+        }
+
         $validated = $request->validate([
             'prompt' => ['required', 'string', 'max:4000'],
             'provider' => ['nullable', 'string', 'in:openai,gemini,deepseek'],
@@ -69,6 +81,10 @@ final class AiController
 
     public function ocr(Request $request, int $organisation): JsonResponse
     {
+        if ($denied = $this->denyIfStarterPlan($request)) {
+            return $denied;
+        }
+
         $validated = $request->validate([
             'raw_text' => ['nullable', 'string', 'max:15000'],
             'image_base64' => ['nullable', 'string'],
@@ -90,8 +106,12 @@ final class AiController
         return response()->json(['data' => $result]);
     }
 
-    public function listSuggestions(int $organisation): JsonResponse
+    public function listSuggestions(Request $request, int $organisation): JsonResponse
     {
+        if ($denied = $this->denyIfStarterPlan($request)) {
+            return $denied;
+        }
+
         return response()->json([
             'data' => $this->aiService->listSuggestions($organisation),
         ]);
@@ -99,6 +119,10 @@ final class AiController
 
     public function updateSuggestion(Request $request, int $organisation, int $suggestion): JsonResponse
     {
+        if ($denied = $this->denyIfStarterPlan($request)) {
+            return $denied;
+        }
+
         $validated = $request->validate([
             'status' => ['required', 'string', 'in:accepted_as_draft,dismissed'],
         ]);
@@ -136,5 +160,30 @@ final class AiController
             'message' => 'Platform AI credentials saved securely (AES-256 encrypted in database).',
             'data' => $settings,
         ]);
+    }
+
+    private function denyIfStarterPlan(Request $request): ?JsonResponse
+    {
+        $user = $request->user();
+        if ($user === null || $user->is_super_admin) {
+            return null;
+        }
+
+        $planCode = DB::table('subscriptions as s')
+            ->join('subscription_plans as sp', 'sp.id', '=', 's.plan_id')
+            ->where('s.tenant_id', $user->primary_tenant_id)
+            ->whereIn('s.status', ['active', 'trialing'])
+            ->value('sp.code');
+
+        if ($planCode !== null && str_starts_with(strtolower((string) $planCode), 'starter')) {
+            return response()->json([
+                'error' => [
+                    'code' => 'PLAN_UPGRADE_REQUIRED',
+                    'message' => 'AI Advisor & Receipt OCR is not available on the Starter plan. Please upgrade to Professional or Enterprise.',
+                ],
+            ], 403);
+        }
+
+        return null;
     }
 }
