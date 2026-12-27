@@ -42,6 +42,9 @@ const branding = ref({
 });
 const showOnboarding = ref(true);
 const mobileMenuOpen = ref(false);
+const hasActiveSubscription = ref(true);
+const showSubscribeModal = ref(false);
+const billingPlans = ref<any[]>([]);
 const theme = ref<'light' | 'dark'>((localStorage.getItem('hams_theme') as 'light' | 'dark') || 'light');
 
 function applyTheme(t: 'light' | 'dark') {
@@ -66,9 +69,33 @@ async function bootstrapSession() {
   try {
     const me = await hamsApi('/auth/me');
     user.value = me.user;
+    hasActiveSubscription.value = me.has_active_subscription !== false;
+    if (!hasActiveSubscription.value) loadBillingPlans();
     await loadOrganisations();
   } catch {
     logout();
+  }
+}
+
+async function loadBillingPlans() {
+  try {
+    const res = await hamsApi('/billing/plans');
+    billingPlans.value = res.data || [];
+  } catch {}
+}
+
+async function startCheckout(planCode: string, gateway: 'paystack' | 'stripe') {
+  errorMsg.value = '';
+  try {
+    const res = await hamsApi('/billing/checkout', 'POST', { plan_code: planCode, gateway });
+    const authUrl = res?.data?.data?.authorization_url;
+    if (authUrl) {
+      window.location.href = authUrl;
+    } else {
+      statusMsg.value = `Checkout initialized (${gateway.toUpperCase()} — ${planCode}).`;
+    }
+  } catch (e: any) {
+    errorMsg.value = e.message;
   }
 }
 
@@ -83,6 +110,8 @@ async function handleAuth() {
     });
     token.value = data.token;
     user.value = data.user;
+    hasActiveSubscription.value = data.has_active_subscription !== false;
+    if (!hasActiveSubscription.value) loadBillingPlans();
     localStorage.setItem('hams_token', data.token);
     statusMsg.value = `Signed in as ${data.user.email}`;
     await loadOrganisations();
@@ -259,6 +288,33 @@ async function downloadReport(report: 'trial-balance' | 'income-statement' | 'ba
 
       <!-- Main Workspace -->
       <main class="p-4 sm:p-6 space-y-6 max-w-7xl w-full mx-auto">
+        <!-- Read-Only Subscription Lock Banner for Unsubscribed SaaS Users -->
+        <div v-if="!hasActiveSubscription && !user?.is_super_admin" class="p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs">
+            <p class="font-bold text-sm">Read-Only Preview Mode — Subscription Required</p>
+            <p class="mt-0.5">You can explore your dashboard and all modules, but creating records or posting transactions is locked until you activate a subscription.</p>
+          </div>
+          <button @click="showSubscribeModal = !showSubscribeModal" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer">
+            {{ showSubscribeModal ? 'Hide Plans' : 'Subscribe Now' }}
+          </button>
+        </div>
+
+        <!-- Subscription Plans Selector -->
+        <div v-if="showSubscribeModal && !hasActiveSubscription" class="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+          <h3 class="text-sm font-semibold text-slate-900">Choose a Commercial Subscription Plan</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div v-for="p in billingPlans" :key="p.code" class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
+              <div class="text-xs font-semibold uppercase text-emerald-700">{{ p.code }}</div>
+              <div class="text-base font-bold text-slate-900">{{ p.name }}</div>
+              <div class="text-lg font-bold text-slate-900 tabular-nums">{{ p.currency_code }} {{ Number(p.price).toLocaleString() }} / {{ p.billing_cycle }}</div>
+              <div class="flex gap-2">
+                <button @click="startCheckout(p.code, 'paystack')" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer">Paystack</button>
+                <button @click="startCheckout(p.code, 'stripe')" class="flex-1 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold cursor-pointer">Stripe</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div v-if="errorMsg" class="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">{{ errorMsg }}</div>
         <div v-if="statusMsg" class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">{{ statusMsg }}</div>
 

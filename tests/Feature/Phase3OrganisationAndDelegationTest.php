@@ -29,7 +29,7 @@ final class Phase3OrganisationAndDelegationTest extends TestCase
 
     public function test_organisation_and_branch_isolation_between_users(): void
     {
-        config(['hams.deployment_mode' => 'saas']);
+        config(['hams.deployment_mode' => 'saas', 'hams.enforce_subscription_writes' => false]);
 
         $resA = $this->postJson('/api/v1/auth/register', [
             'name' => 'Owner A',
@@ -64,7 +64,7 @@ final class Phase3OrganisationAndDelegationTest extends TestCase
 
     public function test_cross_tenant_firm_delegation_access_and_instant_revocation(): void
     {
-        config(['hams.deployment_mode' => 'saas']);
+        config(['hams.deployment_mode' => 'saas', 'hams.enforce_subscription_writes' => false]);
 
         // Client Owner (Tenant A) + Firm Accountant (Tenant B)
         $clientRes = $this->postJson('/api/v1/auth/register', [

@@ -6,6 +6,7 @@ use App\Domains\Accounting\Controllers\AccountingConfigController;
 use App\Domains\Accounting\Controllers\JournalAndReportController;
 use App\Domains\AI\Controllers\AiController;
 use App\Domains\Billing\Controllers\BillingController;
+use App\Domains\Billing\Middleware\RequireActiveSubscriptionForWrites;
 use App\Domains\Identity\Controllers\AuthController;
 use App\Domains\Payables\Controllers\PayablesAndBankingController;
 use App\Domains\Receivables\Controllers\ReceivablesController;
@@ -44,12 +45,12 @@ Route::prefix('v1')->group(function (): void {
     Route::post('/webhooks/paystack', [BillingController::class, 'paystackWebhook']);
     Route::post('/webhooks/stripe', [BillingController::class, 'stripeWebhook']);
 
-    Route::middleware(['auth:sanctum', ResolveTenantContext::class])->group(function (): void {
+    Route::middleware(['auth:sanctum', ResolveTenantContext::class, RequireActiveSubscriptionForWrites::class])->group(function (): void {
         Route::get('/organisations', [OrganisationController::class, 'index']);
         Route::post('/organisations', [OrganisationController::class, 'store']);
     });
 
-    Route::middleware(['auth:sanctum', VerifyOrganisationAccess::class])->prefix('organisations/{organisation}')->group(function (): void {
+    Route::middleware(['auth:sanctum', VerifyOrganisationAccess::class, RequireActiveSubscriptionForWrites::class])->prefix('organisations/{organisation}')->group(function (): void {
         Route::get('/branches', [OrganisationController::class, 'listBranches']);
         Route::post('/branches', [OrganisationController::class, 'storeBranch']);
 

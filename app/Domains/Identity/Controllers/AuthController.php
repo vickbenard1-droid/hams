@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
@@ -53,6 +54,7 @@ final class AuthController extends Controller
             'user' => $user,
             'tenant' => $tenant,
             'token' => $token,
+            'has_active_subscription' => $this->hasActiveSubscription($user),
         ], 201);
     }
 
@@ -106,15 +108,18 @@ final class AuthController extends Controller
         return response()->json([
             'user' => $user,
             'token' => $token,
+            'has_active_subscription' => $this->hasActiveSubscription($user),
         ]);
     }
 
     public function me(Request $request, TenantContextManager $contextManager): JsonResponse
     {
         $ctx = $contextManager->require();
+        $user = $request->user();
 
         return response()->json([
-            'user' => $request->user(),
+            'user' => $user,
+            'has_active_subscription' => $this->hasActiveSubscription($user),
             'context' => [
                 'tenant_id' => $ctx->tenantId,
                 'organisation_id' => $ctx->organisationId,
@@ -122,6 +127,21 @@ final class AuthController extends Controller
                 'is_standalone' => $ctx->isStandalone,
             ],
         ]);
+    }
+
+    private function hasActiveSubscription(?User $user): bool
+    {
+        if ($user === null) {
+            return false;
+        }
+        if ($user->is_super_admin || config('hams.deployment_mode', 'standalone') !== 'saas') {
+            return true;
+        }
+
+        return DB::table('subscriptions')
+            ->where('tenant_id', $user->primary_tenant_id)
+            ->whereIn('status', ['active', 'trialing'])
+            ->exists();
     }
 
     public function logout(Request $request): JsonResponse
