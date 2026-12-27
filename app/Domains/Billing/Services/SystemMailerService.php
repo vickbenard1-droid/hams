@@ -64,6 +64,36 @@ final class SystemMailerService
         $this->safeSend($toEmail, "Welcome to {$appName}!", $body);
     }
 
+    public function sendSubscriptionEncouragementEmail(string $toEmail, string $userName): void
+    {
+        $appName = DB::table('system_settings')->where('setting_key', 'branding.app_name')->value('setting_value') ?: 'HAMS Enterprise';
+        $appUrl = (string) config('app.url', 'https://ham.solidschooldigitals.xyz');
+
+        $plans = DB::table('subscription_plans')
+            ->where('is_active', true)
+            ->orderBy('price')
+            ->get();
+
+        $planLines = '';
+        foreach ($plans as $p) {
+            $price = number_format((float) $p->price, 2);
+            $planLines .= "- {$p->name}: {$p->currency_code} {$price} / {$p->billing_cycle}\n";
+        }
+
+        $body = "Hello {$userName},\n\n"
+            . "Ready to unlock the full power of {$appName}?\n\n"
+            . "While you can explore your dashboard in Read-Only Preview Mode right now, activating a subscription unlocks:\n"
+            . "• Full Double-Entry General Ledger & Automated Journal Posting\n"
+            . "• Multi-Currency Sales Invoices, Email & WhatsApp Delivery\n"
+            . "• Bank Reconciliation, Inventory (FIFO), Fixed Assets & Payroll\n"
+            . "• IFRS Financial Reports (CSV/Excel & Statutory PDF) & AI Financial Advisor\n\n"
+            . ($planLines !== '' ? "Available Plans:\n{$planLines}\n" : '')
+            . "Sign in at {$appUrl}, click 'Subscription & Billing' in your sidebar, and pay securely via Paystack, Stripe, or Bank Transfer to get started today.\n\n"
+            . "Best regards,\nThe {$appName} Team";
+
+        $this->safeSend($toEmail, "Unlock Your {$appName} Workspace — Choose a Plan Today", $body);
+    }
+
     public function sendSubscriptionActivatedEmail(
         string $toEmail,
         string $userName,

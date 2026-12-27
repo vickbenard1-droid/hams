@@ -51,7 +51,11 @@ final class AuthController extends Controller
 
         $token = $user->createToken('hams-api')->plainTextToken;
 
-        app(SystemMailerService::class)->sendWelcomeEmail($user->email, $user->name);
+        $mailer = app(SystemMailerService::class);
+        $mailer->sendWelcomeEmail($user->email, $user->name);
+        if (!$user->is_super_admin) {
+            $mailer->sendSubscriptionEncouragementEmail($user->email, $user->name);
+        }
 
         return response()->json([
             'user' => $user,
@@ -107,8 +111,6 @@ final class AuthController extends Controller
         ])->save();
 
         $token = $user->createToken('hams-api')->plainTextToken;
-
-        app(SystemMailerService::class)->sendWelcomeEmail($user->email, $user->name);
 
         return response()->json([
             'user' => $user,
