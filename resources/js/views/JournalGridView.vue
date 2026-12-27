@@ -236,10 +236,16 @@ async function submitJournal() {
         <p class="text-xs text-slate-500">All posted entries are atomic, idempotent, and DB-immutable.</p>
       </div>
       <div
-        :class="isBalanced ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'"
+        :class="
+          totalDebit === 0 && totalCredit === 0
+            ? 'bg-slate-100 text-slate-600 border-slate-200'
+            : isBalanced
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              : 'bg-amber-50 text-amber-700 border-amber-200'
+        "
         class="px-3 py-1.5 rounded-lg border text-xs font-semibold tabular-nums"
       >
-        Dr {{ totalDebit.toFixed(2) }} / Cr {{ totalCredit.toFixed(2) }} — {{ isBalanced ? 'BALANCED' : 'UNBALANCED' }}
+        Dr {{ totalDebit.toFixed(2) }} / Cr {{ totalCredit.toFixed(2) }} — {{ totalDebit === 0 && totalCredit === 0 ? 'ENTER AMOUNTS' : isBalanced ? 'BALANCED' : 'UNBALANCED' }}
       </div>
     </div>
 
