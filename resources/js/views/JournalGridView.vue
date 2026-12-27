@@ -34,7 +34,26 @@ const error = ref('');
 const importYear = ref('2026');
 const importStart = ref('2026-01-01');
 const importEnd = ref('2026-12-31');
+const creatingFy = ref(false);
 const importing = ref(false);
+
+async function createAccountingYear() {
+  creatingFy.value = true;
+  error.value = '';
+  message.value = '';
+  try {
+    await hamsApi(`/organisations/${props.orgId}/accounting/financial-years`, 'POST', {
+      name: `FY ${importYear.value}`,
+      start_date: importStart.value,
+      end_date: importEnd.value,
+    });
+    message.value = `Accounting Year FY ${importYear.value} (${importStart.value} to ${importEnd.value}) and its 12 monthly periods + Period 13 created successfully.`;
+  } catch (e: any) {
+    error.value = e.message;
+  } finally {
+    creatingFy.value = false;
+  }
+}
 const parsedRows = ref<any[]>([]);
 const importFileName = ref('');
 
@@ -191,9 +210,14 @@ async function submitJournal() {
           <h2 class="text-base font-semibold text-slate-900">Bulk Import Double-Entry Journals (Excel / CSV)</h2>
           <p class="text-xs text-slate-500">Migrating from Excel? Choose the Accounting Year, download the CSV template, and upload your balanced entries.</p>
         </div>
-        <button @click="downloadSampleCsv" type="button" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-medium cursor-pointer">
-          Download Excel/CSV Template
-        </button>
+        <div class="flex flex-wrap gap-2">
+          <button @click="createAccountingYear" :disabled="creatingFy" type="button" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer">
+            {{ creatingFy ? 'Creating...' : `+ Create FY ${importYear} Periods` }}
+          </button>
+          <button @click="downloadSampleCsv" type="button" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-medium cursor-pointer">
+            Download Excel/CSV Template
+          </button>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
